@@ -67,7 +67,7 @@ export async function runBroadcast(env, options = {}) {
         SELECT user_email, COUNT(*)::int AS done
         FROM   progress
         WHERE  is_done    = TRUE
-          AND  user_email = ANY(${sql.array(userEmails)})
+          AND  user_email = ANY(${userEmails})
         GROUP  BY user_email
       `,
       sql`
@@ -83,7 +83,7 @@ export async function runBroadcast(env, options = {}) {
           ORDER  BY RANDOM()
           LIMIT  1
         ) sub
-        WHERE  u.email = ANY(${sql.array(userEmails)})
+        WHERE  u.email = ANY(${userEmails})
       `,
     ]);
 
