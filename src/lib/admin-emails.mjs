@@ -272,7 +272,7 @@ export function buildComebackEmail({
   const dName = displayNameFor(user.name, toEmail);
   const pct = total ? Math.round((done / total) * 100) : 0;
   const remaining = Math.max(0, total - done);
-  const unsubscribeUrl = `${siteUrl}/.netlify/functions/unsubscribe?email=${encodeURIComponent(user.email)}`;
+  const unsubscribeUrl = `${siteUrl}/api/unsubscribe?email=${encodeURIComponent(user.email)}`;
   const problemLink = problem ? `${siteUrl}/?q=${encodeURIComponent(problem.lc_number)}` : siteUrl;
 
   const diffStyle = {

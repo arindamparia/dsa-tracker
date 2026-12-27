@@ -53,7 +53,7 @@ export async function toggleCheck(lc, _si) {
   SRS.render();
 
   try {
-    const res = await fetch('/.netlify/functions/update-progress', {
+    const res = await fetch('/api/update-progress', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -116,7 +116,7 @@ export async function persistSolution(lc, value) {
   state.inflightSaves[lc] = controller;
 
   try {
-    const res = await fetch('/.netlify/functions/update-progress', {
+    const res = await fetch('/api/update-progress', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: controller.signal,
@@ -161,7 +161,7 @@ export async function persistNotes(lc, value) {
   state.inflightNotes[lc] = controller;
 
   try {
-    const res = await fetch('/.netlify/functions/update-progress', {
+    const res = await fetch('/api/update-progress', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: controller.signal,
@@ -197,7 +197,7 @@ export async function toggleReview(lc, el) {
   el.classList.toggle('active', newReview);
 
   try {
-    const res = await fetch('/.netlify/functions/update-progress', {
+    const res = await fetch('/api/update-progress', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -238,7 +238,7 @@ export async function saveComplexity(lc) {
   q.space_complexity = sVal;
 
   try {
-    const res = await fetch('/.netlify/functions/update-progress', {
+    const res = await fetch('/api/update-progress', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -285,7 +285,7 @@ export async function saveAIAnalysis(lc, aiAnalysis) {
   q.ai_analysis = aiAnalysis;
 
   try {
-    const res = await fetch('/.netlify/functions/update-progress', {
+    const res = await fetch('/api/update-progress', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

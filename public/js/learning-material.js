@@ -308,7 +308,7 @@ const LearningMaterial = (() => {
   /* ── Web renderer (cp-proxy) ─────────────────────────── */
   function _renderWeb(material) {
     _loaderText.textContent = 'Loading…';
-    const proxyUrl = window.location.origin + `/.netlify/functions/cp-proxy?url=${encodeURIComponent(material.url)}`;
+    const proxyUrl = window.location.origin + `/api/cp-proxy?url=${encodeURIComponent(material.url)}`;
     // Use src directly — both _resetViewer (about:blank) and this assignment happen
     // in the same synchronous task, so the browser navigates straight to proxyUrl
     // with no stray load events and no contentWindow cross-origin risk.
@@ -391,7 +391,7 @@ const LearningMaterial = (() => {
       _loaderText.textContent = 'Loading…';
       _loader.classList.remove('hidden');
       _viewerIframe.classList.remove('show');
-      const proxyUrl = window.location.origin + `/.netlify/functions/cp-proxy?url=${encodeURIComponent(prevUrl)}`;
+      const proxyUrl = window.location.origin + `/api/cp-proxy?url=${encodeURIComponent(prevUrl)}`;
       setTimeout(() => { _viewerIframe.contentWindow.location.replace(proxyUrl); }, 80);
     } else {
       closeViewer();
@@ -406,7 +406,7 @@ const LearningMaterial = (() => {
     _loaderText.textContent = 'Loading…';
     _loader.classList.remove('hidden');
     _viewerIframe.classList.remove('show');
-    const proxyUrl = window.location.origin + `/.netlify/functions/cp-proxy?url=${encodeURIComponent(newUrl)}`;
+    const proxyUrl = window.location.origin + `/api/cp-proxy?url=${encodeURIComponent(newUrl)}`;
     setTimeout(() => { _viewerIframe.contentWindow.location.replace(proxyUrl); }, 80);
   };
 

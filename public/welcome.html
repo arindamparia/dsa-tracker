@@ -273,7 +273,7 @@
       const cached = JSON.parse(sessionStorage.getItem('_cpk') || 'null');
       if (cached && (Date.now() - cached.t < PK_TTL)) return Promise.resolve(cached.pk);
     } catch {}
-    return fetch('/.netlify/functions/clerk-config')
+    return fetch('/api/clerk-config')
       .then(r => r.json())
       .then(({ pk }) => {
         if (pk) sessionStorage.setItem('_cpk', JSON.stringify({ pk, t: Date.now() }));

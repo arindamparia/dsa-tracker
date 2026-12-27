@@ -20,7 +20,7 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/.netlify/functions/*"]
+    "run_worker_first": ["/api/*"]
   },
 
   // Neon Postgres Singapore via Hyperdrive (caching disabled so writes are immediately visible)

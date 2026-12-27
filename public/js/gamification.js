@@ -151,7 +151,7 @@ export const SocraticChat = {
         history: this.history.filter(m => m.isGenuine !== false).slice(-10)
       };
       
-      const res = await fetch('/.netlify/functions/mock-interview', {
+      const res = await fetch('/api/mock-interview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)

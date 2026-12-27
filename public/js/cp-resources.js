@@ -252,7 +252,7 @@ const _viewer = (() => {
     window.__lenis?.stop();
     _isOpen = true;
     const _theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-    const proxyUrl = window.location.origin + `/.netlify/functions/cp-proxy?url=${encodeURIComponent(url)}&theme=${_theme}`;
+    const proxyUrl = window.location.origin + `/api/cp-proxy?url=${encodeURIComponent(url)}&theme=${_theme}`;
     /* Use location.replace so the iframe load doesn't add a joint-session-history entry.
        That way pressing browser back hits our pushState immediately and closes the viewer. */
     setTimeout(() => { _iframe.contentWindow.location.replace(proxyUrl); }, 80);
@@ -276,7 +276,7 @@ const _viewer = (() => {
       _newtab.href = prevUrl;
       _loader.classList.remove('hidden');
       const _theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-      const proxyUrl = window.location.origin + `/.netlify/functions/cp-proxy?url=${encodeURIComponent(prevUrl)}&theme=${_theme}`;
+      const proxyUrl = window.location.origin + `/api/cp-proxy?url=${encodeURIComponent(prevUrl)}&theme=${_theme}`;
       _iframe.contentWindow.location.replace(proxyUrl);
     } else {
       close();
@@ -291,7 +291,7 @@ const _viewer = (() => {
     _newtab.href = newUrl;
     _loader.classList.remove('hidden');
     const _theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-    const proxyUrl = window.location.origin + `/.netlify/functions/cp-proxy?url=${encodeURIComponent(newUrl)}&theme=${_theme}`;
+    const proxyUrl = window.location.origin + `/api/cp-proxy?url=${encodeURIComponent(newUrl)}&theme=${_theme}`;
     _iframe.contentWindow.location.replace(proxyUrl);
   };
 

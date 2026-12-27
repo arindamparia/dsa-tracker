@@ -218,7 +218,7 @@ export const UserProfile = {
 
     this.close();
 
-    fetch('/.netlify/functions/update-reminder-settings', {
+    fetch('/api/update-reminder-settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -412,7 +412,7 @@ export const UserSettings = {
 
     this.close();
 
-    fetch('/.netlify/functions/update-reminder-settings', {
+    fetch('/api/update-reminder-settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

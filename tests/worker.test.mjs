@@ -34,7 +34,7 @@ const makeCtx = () => {
 
 test("worker: clerk-config returns pk, allowAllUsers, CORS, and no-store headers", async () => {
   const res = await worker.fetch(
-    new Request("https://algotracker.xyz/.netlify/functions/clerk-config"),
+    new Request("https://algotracker.xyz/api/clerk-config"),
     makeEnv(),
     makeCtx()
   );
@@ -49,7 +49,7 @@ test("worker: clerk-config returns pk, allowAllUsers, CORS, and no-store headers
 
 test("worker: OPTIONS preflight succeeds even when version gate is enabled", async () => {
   const res = await worker.fetch(
-    new Request("https://algotracker.xyz/.netlify/functions/get-questions", { method: "OPTIONS" }),
+    new Request("https://algotracker.xyz/api/get-questions", { method: "OPTIONS" }),
     makeEnv({ MIN_CLIENT_VERSION: "9.9.9" }),
     makeCtx()
   );
@@ -61,7 +61,7 @@ test("worker: version-gate blocks outdated clients with 426 and allows current +
   const env = makeEnv({ MIN_CLIENT_VERSION: "1.2.0" });
 
   const old = await worker.fetch(
-    new Request("https://algotracker.xyz/.netlify/functions/get-questions", {
+    new Request("https://algotracker.xyz/api/get-questions", {
       headers: { "X-Client-Version": "1.1.9" },
     }),
     env,
@@ -70,21 +70,21 @@ test("worker: version-gate blocks outdated clients with 426 and allows current +
   assert.equal(old.status, 426);
 
   const missing = await worker.fetch(
-    new Request("https://algotracker.xyz/.netlify/functions/get-questions"),
+    new Request("https://algotracker.xyz/api/get-questions"),
     env,
     makeCtx()
   );
   assert.equal(missing.status, 426);
 
   const excluded = await worker.fetch(
-    new Request("https://algotracker.xyz/.netlify/functions/clerk-config"),
+    new Request("https://algotracker.xyz/api/clerk-config"),
     env,
     makeCtx()
   );
   assert.equal(excluded.status, 200);
 
   const current = await worker.fetch(
-    new Request("https://algotracker.xyz/.netlify/functions/get-questions", {
+    new Request("https://algotracker.xyz/api/get-questions", {
       headers: { "X-Client-Version": "1.2.0" },
     }),
     env,
@@ -96,7 +96,7 @@ test("worker: version-gate blocks outdated clients with 426 and allows current +
 
 test("worker: unknown API route returns 404 JSON", async () => {
   const res = await worker.fetch(
-    new Request("https://algotracker.xyz/.netlify/functions/does-not-exist"),
+    new Request("https://algotracker.xyz/api/does-not-exist"),
     makeEnv(),
     makeCtx()
   );
@@ -105,7 +105,7 @@ test("worker: unknown API route returns 404 JSON", async () => {
 
 test("worker: cp-proxy rejects non-cp-algorithms URLs with 403 and SAMEORIGIN", async () => {
   const res = await worker.fetch(
-    new Request("https://algotracker.xyz/.netlify/functions/cp-proxy?url=https://evil.example/"),
+    new Request("https://algotracker.xyz/api/cp-proxy?url=https://evil.example/"),
     makeEnv(),
     makeCtx()
   );
@@ -117,20 +117,20 @@ test("worker: reminder endpoints are removed (404) and broadcast requires secret
   const env = makeEnv({ REMINDER_SECRET: "super-secret" });
   for (const path of ["morning-reminder", "night-reminder"]) {
     const r = await worker.fetch(
-      new Request(`https://algotracker.xyz/.netlify/functions/${path}`),
+      new Request(`https://algotracker.xyz/api/${path}`),
       env,
       makeCtx()
     );
     assert.equal(r.status, 404, path);
   }
   const b1 = await worker.fetch(
-    new Request("https://algotracker.xyz/.netlify/functions/broadcast"),
+    new Request("https://algotracker.xyz/api/broadcast"),
     env,
     makeCtx()
   );
   assert.equal(b1.status, 401);
   const b2 = await worker.fetch(
-    new Request("https://algotracker.xyz/.netlify/functions/broadcast?secret=wrong"),
+    new Request("https://algotracker.xyz/api/broadcast?secret=wrong"),
     env,
     makeCtx()
   );

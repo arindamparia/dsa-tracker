@@ -142,12 +142,12 @@ export async function handleCpProxy(request, url) {
                   window.parent.lmNavigate(url.href);
                 } else {
                   window.location.replace(
-                    window.location.origin + '/.netlify/functions/cp-proxy?url=' + encodeURIComponent(url.href)
+                    window.location.origin + '/api/cp-proxy?url=' + encodeURIComponent(url.href)
                   );
                 }
               } else {
                 window.location.replace(
-                  window.location.origin + '/.netlify/functions/cp-proxy?url=' + encodeURIComponent(url.href)
+                  window.location.origin + '/api/cp-proxy?url=' + encodeURIComponent(url.href)
                 );
               }
             } else if (url.protocol === 'https:' || url.protocol === 'http:') {

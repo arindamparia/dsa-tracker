@@ -42,7 +42,7 @@ export const ResetModal = {
 
     // Persist each reset in parallel
     const promises = state.questions.map(q =>
-      fetch('/.netlify/functions/update-progress', {
+      fetch('/api/update-progress', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lc_number: q.lc_number, is_done: false, solution: '', notes: '' }),

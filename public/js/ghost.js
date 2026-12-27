@@ -237,7 +237,7 @@ export const GhostEngine = {
 
     try {
       // 1. Check cache first
-      let res = await fetch('/.netlify/functions/check-ghost-cache', {
+      let res = await fetch('/api/check-ghost-cache', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lcNumber, title, language, platform, difficulty })
@@ -356,14 +356,14 @@ export const GhostEngine = {
     const signal = abort.signal;
     let retriggers = 0;
 
-    const trigger = () => fetch('/.netlify/functions/generate-ghost-background', {
+    const trigger = () => fetch('/api/generate-ghost-background', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     }).catch(() => {}); // fire and forget
 
     const check = async (wait) => {
-      const res = await fetch('/.netlify/functions/check-ghost-cache', {
+      const res = await fetch('/api/check-ghost-cache', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...payload, wait }),
@@ -576,7 +576,7 @@ export const GhostEngine = {
       const token = await window.Clerk.session.getToken();
       const filteredHistory = this.state.chatHistory.filter(m => m.isGenuine !== false).slice(-5);
       
-      const response = await fetch('/.netlify/functions/ghost-chat', {
+      const response = await fetch('/api/ghost-chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

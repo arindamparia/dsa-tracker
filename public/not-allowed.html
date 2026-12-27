@@ -126,7 +126,7 @@
   async function handleSignOut() {
     // Load Clerk and sign out if session exists
     try {
-      const res = await fetch('/.netlify/functions/clerk-config');
+      const res = await fetch('/api/clerk-config');
       const { pk } = await res.json();
       if (pk) {
         await new Promise((resolve, reject) => {

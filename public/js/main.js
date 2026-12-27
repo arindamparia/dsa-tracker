@@ -207,7 +207,7 @@ import('https://cdn.jsdelivr.net/npm/lenis@1.3.1/dist/lenis.mjs').then(({ defaul
 (function () {
   const _fetch = window.fetch;
   window.fetch = async function (url, options = {}) {
-    if (typeof url === "string" && url.startsWith("/.netlify/functions/")) {
+    if (typeof url === "string" && url.startsWith("/api/")) {
       const token = await getToken();
       options = { ...options };
       options.headers = { ...options.headers, 'X-Client-Version': APP_VERSION };
@@ -217,7 +217,7 @@ import('https://cdn.jsdelivr.net/npm/lenis@1.3.1/dist/lenis.mjs').then(({ defaul
 
       // AI endpoints are metered and slow (5-25s): retrying a 5xx/429 would re-run (and re-bill)
       // the LLM call and delay the error toast by seconds. Let the caller surface the error.
-      const noRetry = /\/(analyze-code|mock-interview|ghost-chat)(\?|$)/.test(url);
+      const noRetry = /\/(analyze-code|mock-interview|ghost-chat|trigger-broadcast)(\?|$)/.test(url);
       const MAX_RETRIES = noRetry ? 1 : 3; // 1 initial + 2 retries
       let attempt = 0;
 

@@ -11,7 +11,7 @@ const PROGRESS_FIELDS = ['is_done','solution','notes','needs_review','time_compl
 async function revalidateProgress() {
   if (!window._clerk?.user) return;
   try {
-    const res = await fetch('/.netlify/functions/get-progress', { cache: 'no-store' });
+    const res = await fetch('/api/get-progress', { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
     if (!data.ok || !Array.isArray(data.progress)) return;
@@ -104,8 +104,8 @@ export async function refreshUserSettings(force = false) {
     };
 
     const url = _hasSyncedOnce
-      ? '/.netlify/functions/get-user-settings?check=1'
-      : '/.netlify/functions/get-user-settings';
+      ? '/api/get-user-settings?check=1'
+      : '/api/get-user-settings';
     const res  = await fetch(url, { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
@@ -210,7 +210,7 @@ export async function bootFresh(onReady) {
     onReady?.();
   });
   try {
-    const res = await fetch('/.netlify/functions/get-questions', { cache: 'no-store' });
+    const res = await fetch('/api/get-questions', { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (!data.ok) throw new Error(data.error);

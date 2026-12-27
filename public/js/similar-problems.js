@@ -56,7 +56,7 @@ function heuristicSimilar(question, allQuestions) {
 
 async function rankWithLLM(sourceQuestion, candidates) {
   try {
-    const res = await fetch('/.netlify/functions/rank-similar-problems', {
+    const res = await fetch('/api/rank-similar-problems', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -217,7 +217,7 @@ export const SimilarProblems = {
       SimilarCache.set(lc, pickedLCs);                              // localStorage
       Cache.updateEntry(q.lc_number, { similar_problems: pickedLCs }); // main cache
       q.similar_problems = pickedLCs;                               // in-memory state
-      fetch('/.netlify/functions/update-question', {                // DB (shared)
+      fetch('/api/update-question', {                // DB (shared)
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lc_number: q.lc_number, similar_problems: pickedLCs }),

@@ -10,13 +10,13 @@ function parseVersion(v) {
 }
 
 const EXCLUDED = new Set([
-  "/.netlify/functions/cp-proxy",
-  "/.netlify/functions/unsubscribe",
-  "/.netlify/functions/morning-reminder",
-  "/.netlify/functions/night-reminder",
-  "/.netlify/functions/broadcast",
-  "/.netlify/functions/trigger-broadcast",
-  "/.netlify/functions/clerk-config",
+  "/api/cp-proxy",
+  "/api/unsubscribe",
+  "/api/morning-reminder",
+  "/api/night-reminder",
+  "/api/broadcast",
+  "/api/trigger-broadcast",
+  "/api/clerk-config",
 ]);
 
 export function checkVersionGate(request, url, env) {

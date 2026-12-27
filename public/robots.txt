@@ -7,7 +7,7 @@ Allow: /css/
 Allow: /images/
 
 # Block crawlers from spamming API endpoints directly
-Disallow: /.netlify/functions/
+Disallow: /api/
 Disallow: /api/
 
 Sitemap: https://algotracker.xyz/sitemap.xml

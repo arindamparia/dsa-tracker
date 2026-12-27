@@ -50,7 +50,7 @@ export const FeedbackModal = {
 
     if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
     try {
-      const res  = await fetch('/.netlify/functions/submit-feedback', {
+      const res  = await fetch('/api/submit-feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message }),
@@ -114,7 +114,7 @@ export const ViewFeedbackModal = {
     list.innerHTML = `<div style="text-align:center;color:var(--text-muted);font-size:13px;padding:32px 0;">Loading…</div>`;
 
     try {
-      const res  = await fetch('/.netlify/functions/get-feedback');
+      const res  = await fetch('/api/get-feedback');
       const data = await res.json();
 
       if (!data.ok) {

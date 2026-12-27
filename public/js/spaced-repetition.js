@@ -73,7 +73,7 @@ export const SRS = {
     if (window.showToast) window.showToast('Marked as reviewed ✓', 'success');
 
     // Persist quietly in background
-    fetch('/.netlify/functions/update-progress', {
+    fetch('/api/update-progress', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 

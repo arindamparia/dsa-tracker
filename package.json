@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "description": "LeetCode Algorithm Mastery Tracker with Neon DB",
   "scripts": {
-    "dev": "netlify dev",
+    "dev": "wrangler dev",
     "dev:cf": "wrangler dev",
     "build": "node scripts/build.mjs",
+    "deploy": "node scripts/build.mjs && wrangler deploy",
     "deploy:cf": "node scripts/build.mjs && wrangler deploy",
     "ping-index": "node scripts/ping-indexnow.js",
     "test": "node --experimental-test-module-mocks --test tests/"

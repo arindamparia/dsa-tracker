@@ -19,7 +19,7 @@ async function getConfig() {
   // If we don't have the pk cached, we have to bite the bullet and hit the server. 
   // No shortcuts here bhai.
   try {
-    const res = await fetch("/.netlify/functions/clerk-config");
+    const res = await fetch("/api/clerk-config");
     const data = await res.json();
     _allowAllUsers = data.allowAllUsers ?? false;
     if (!_pk) {

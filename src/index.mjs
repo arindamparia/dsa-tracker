@@ -3,7 +3,7 @@
  *
  * Serves:
  *   - Static assets from dist/ (via Workers Static Assets, bypassing Worker CPU)
- *   - All API endpoints at /.netlify/functions/* (preserves frontend URLs & email unsubscribe links)
+ *   - All API endpoints at /api/* (preserves frontend URLs & email unsubscribe links)
  *   - Cron Triggers for morning (02:30 UTC) and night (16:30 UTC) reminders
  *   - Queue consumer for async Ghost Replay generation
  */
@@ -39,7 +39,7 @@ import {
 import { handleCpProxy } from "./routes/cp-proxy.mjs";
 import { handleBroadcast, handleTriggerBroadcast } from "./routes/emails.mjs";
 
-const PREFIX = "/.netlify/functions/";
+const PREFIX = "/api/";
 
 export default {
   async fetch(request, env, ctx) {

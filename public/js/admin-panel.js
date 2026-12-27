@@ -152,7 +152,7 @@ export const AdminPanel = {
     const grid = document.getElementById('ap-stats-grid');
     if (!grid) return;
     try {
-      const res = await fetch('/.netlify/functions/admin-users?stats=1');
+      const res = await fetch('/api/admin-users?stats=1');
       const data = await res.json();
       if (!data.ok || !data.stats) return;
       const s = data.stats;
@@ -196,7 +196,7 @@ export const AdminPanel = {
       const params = new URLSearchParams();
       if (this._search) params.set('q', this._search);
       if (this._filter && this._filter !== 'all') params.set('filter', this._filter);
-      const res = await fetch(`/.netlify/functions/admin-users?${params.toString()}`);
+      const res = await fetch(`/api/admin-users?${params.toString()}`);
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Failed to load users');
       this._userCache = data.users || [];
@@ -283,7 +283,7 @@ export const AdminPanel = {
   },
 
   async _mutateUser(payload, successMsg) {
-    const res = await fetch('/.netlify/functions/admin-users', {
+    const res = await fetch('/api/admin-users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...payload, send_email: this._shouldNotify() }),
@@ -352,7 +352,7 @@ export const AdminPanel = {
     if (!confirm(`Send the personalized "5× Faster / Comeback" email to ${email}?`)) return;
     if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
     try {
-      const res = await fetch('/.netlify/functions/admin-users', {
+      const res = await fetch('/api/admin-users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'send_comeback', target_email: email }),
@@ -376,7 +376,7 @@ export const AdminPanel = {
     const preview = document.getElementById('ap-bc-preview');
     if (preview) preview.textContent = 'Counting recipients…';
     try {
-      const res = await fetch(`/.netlify/functions/trigger-broadcast?audience=${encodeURIComponent(audience)}`);
+      const res = await fetch(`/api/trigger-broadcast?audience=${encodeURIComponent(audience)}`);
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Count failed');
       this._recipientCount = data.count ?? 0;
@@ -415,7 +415,7 @@ export const AdminPanel = {
     }
 
     try {
-      const res = await fetch('/.netlify/functions/trigger-broadcast', {
+      const res = await fetch('/api/trigger-broadcast', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

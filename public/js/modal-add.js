@@ -70,7 +70,7 @@ export const AddQuestionModal = {
         ? existingSec.section_order
         : (Math.max(...sections.map(s => s.section_order), 0) + 1);
 
-      const res  = await fetch('/.netlify/functions/add-question', {
+      const res  = await fetch('/api/add-question', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lc_number: lc, name, url, topic, difficulty, section, section_order, tags }),

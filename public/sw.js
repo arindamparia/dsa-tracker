@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dsa-tracker-v11';
+const CACHE_NAME = 'dsa-tracker-v12';
 
 // Skip the waiting phase. When I push an update, I want it live immediately.
 // We handle the actual page reload manually in index.html so users don't get stuck. Peak desi engineering.
@@ -17,7 +17,7 @@ self.addEventListener('fetch', (e) => {
   // Ignore anything that isn't a simple GET request for our own files.
   // DO NOT cache API calls or Clerk auth, it will break everything bhai.
   if (e.request.method !== 'GET') return;
-  if (url.pathname.startsWith('/.netlify/')) return;
+  if (url.pathname.startsWith('/api/')) return;
   if (url.pathname.startsWith('/cdn-cgi/')) return;
   if (url.hostname.includes('clerk')) return;
   if (url.origin !== self.location.origin) return; // let browser handle cross-origin (Cloudinary, fonts) directly

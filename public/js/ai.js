@@ -291,7 +291,7 @@ export const AI = {
       else if (_u.includes('codechef'))   platform = 'CodeChef';
       else if (_u.includes('codingninjas') || _u.includes('naukri.com/code360')) platform = 'CodingNinjas';
 
-      const res = await fetch('/.netlify/functions/analyze-code', {
+      const res = await fetch('/api/analyze-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, title: q.name, code, platform })
@@ -387,7 +387,7 @@ export const AI = {
     HintCache.set(lc, hintStr);                    // localStorage
     Cache.updateEntry(Number(lc), { hint: hintStr }); // main questions cache
     if (q) q.hint = hintStr;                        // in-memory state
-    fetch('/.netlify/functions/update-question', {   // DB (shared)
+    fetch('/api/update-question', {   // DB (shared)
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ lc_number: lc, hint: hintStr }),
