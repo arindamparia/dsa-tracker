@@ -37,14 +37,7 @@ import {
   processGhostJob,
 } from "./routes/ghost.mjs";
 import { handleCpProxy } from "./routes/cp-proxy.mjs";
-import {
-  handleBroadcast,
-  handleMorningReminder,
-  handleNightReminder,
-  handleTriggerBroadcast,
-  runMorningReminder,
-  runNightReminder,
-} from "./routes/emails.mjs";
+import { handleBroadcast, handleTriggerBroadcast } from "./routes/emails.mjs";
 
 const PREFIX = "/.netlify/functions/";
 
@@ -109,10 +102,6 @@ export default {
           return await handleCheckGhostCache(request, env, ctx, headers);
         case "generate-ghost-background":
           return await handleGenerateGhostEnqueue(request, env, ctx, headers);
-        case "morning-reminder":
-          return await handleMorningReminder(request, url, env);
-        case "night-reminder":
-          return await handleNightReminder(request, url, env);
         case "broadcast":
           return await handleBroadcast(request, url, env);
         case "trigger-broadcast":
@@ -127,22 +116,6 @@ export default {
         error: err instanceof Error ? err.message : String(err),
       });
       return jsonResponse({ ok: false, error: "Internal server error" }, 500, headers);
-    }
-  },
-
-  async scheduled(controller, env, ctx) {
-    if (controller.cron === "30 2 * * *") {
-      ctx.waitUntil(
-        runMorningReminder(env).then((r) =>
-          logEvent("info", "morning reminder cron finished", r)
-        )
-      );
-    } else if (controller.cron === "30 16 * * *") {
-      ctx.waitUntil(
-        runNightReminder(env).then((r) =>
-          logEvent("info", "night reminder cron finished", r)
-        )
-      );
     }
   },
 

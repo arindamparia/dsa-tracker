@@ -56,4 +56,24 @@ await Promise.all(files.map(async (file) => {
 }));
 
 console.log(`  ✓ Minified ${files.length} JS files`);
+
+// ── Step 3: Minify every .css in dist/css/ ───────────────────────────────────
+const cssDir = join(DEST, 'css');
+const cssFiles = (await readdir(cssDir)).filter(f => f.endsWith('.css'));
+
+await Promise.all(cssFiles.map(async (file) => {
+  const path = join(cssDir, file);
+  const src  = await readFile(path, 'utf8');
+
+  const { code } = await transform(src, {
+    loader  : 'css',
+    minify  : true,
+    sourcemap: false,
+    legalComments: 'none',
+  });
+
+  await writeFile(path, code);
+}));
+
+console.log(`  ✓ Minified ${cssFiles.length} CSS files`);
 console.log('Build complete.');

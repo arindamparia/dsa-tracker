@@ -181,19 +181,37 @@ export async function handleGetUserSettings(request, env, ctx, headers) {
     return unauthorized(err.message, headers);
   }
 
+  const checkOnly = new URL(request.url).searchParams.get("check") === "1";
   const sql = createDb(env, ctx);
   try {
-    const [row] = await withSchema(sql, () => sql`
-      INSERT INTO users (email, clerk_id, name, clerk_name, image_url, last_active)
-      VALUES (${userEmail}, ${clerkId}, ${clerkName}, ${clerkName}, ${null}, NOW())
-      ON CONFLICT (email) DO UPDATE SET
-        clerk_id   = EXCLUDED.clerk_id,
-        clerk_name = COALESCE(EXCLUDED.clerk_name, users.clerk_name),
-        name       = COALESCE(NULLIF(users.name, ''), EXCLUDED.clerk_name),
-        image_url  = COALESCE(EXCLUDED.image_url, users.image_url),
-        last_active = NOW()
-      RETURNING is_subscribed, reminders_enabled, reminder_email, name, phone, role, clerk_name, image_url, ai_access, ai_daily_limit
-    `);
+    // Pure read-only SELECT for background polls (zero write churn / lets DB sleep when idle).
+    let row;
+    if (checkOnly) {
+      [row] = await withSchema(sql, () => sql`
+        SELECT is_subscribed, reminders_enabled, reminder_email, name, phone, role, clerk_name, image_url, ai_access, ai_daily_limit
+        FROM users
+        WHERE email = ${userEmail}
+        LIMIT 1
+      `);
+    }
+
+    if (!row) {
+      [row] = await withSchema(sql, () => sql`
+        INSERT INTO users (email, clerk_id, name, clerk_name, image_url, last_active)
+        VALUES (${userEmail}, ${clerkId}, ${clerkName}, ${clerkName}, ${null}, NOW())
+        ON CONFLICT (email) DO UPDATE SET
+          clerk_id   = EXCLUDED.clerk_id,
+          clerk_name = COALESCE(EXCLUDED.clerk_name, users.clerk_name),
+          name       = COALESCE(NULLIF(users.name, ''), EXCLUDED.clerk_name),
+          image_url  = COALESCE(EXCLUDED.image_url, users.image_url),
+          last_active = CASE
+            WHEN users.last_active IS NULL OR users.last_active < NOW() - INTERVAL '5 minutes'
+            THEN NOW()
+            ELSE users.last_active
+          END
+        RETURNING is_subscribed, reminders_enabled, reminder_email, name, phone, role, clerk_name, image_url, ai_access, ai_daily_limit
+      `);
+    }
 
     if (!row) {
       return jsonResponse({ ok: false, error: "User not found" }, 404, headers);

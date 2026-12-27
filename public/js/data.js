@@ -103,7 +103,10 @@ export async function refreshUserSettings(force = false) {
       aiDailyLimit: state.aiDailyLimit ?? 4,
     };
 
-    const res  = await fetch('/.netlify/functions/get-user-settings', { cache: 'no-store' });
+    const url = _hasSyncedOnce
+      ? '/.netlify/functions/get-user-settings?check=1'
+      : '/.netlify/functions/get-user-settings';
+    const res  = await fetch(url, { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
     if (!data.ok) return;

@@ -113,22 +113,28 @@ test("worker: cp-proxy rejects non-cp-algorithms URLs with 403 and SAMEORIGIN", 
   assert.equal(res.headers.get("X-Frame-Options"), "SAMEORIGIN");
 });
 
-test("worker: reminder endpoints reject missing/wrong secret with 401", async () => {
+test("worker: reminder endpoints are removed (404) and broadcast requires secret (401)", async () => {
   const env = makeEnv({ REMINDER_SECRET: "super-secret" });
-  for (const path of ["morning-reminder", "night-reminder", "broadcast"]) {
-    const r1 = await worker.fetch(
+  for (const path of ["morning-reminder", "night-reminder"]) {
+    const r = await worker.fetch(
       new Request(`https://algotracker.xyz/.netlify/functions/${path}`),
       env,
       makeCtx()
     );
-    assert.equal(r1.status, 401, path);
-    const r2 = await worker.fetch(
-      new Request(`https://algotracker.xyz/.netlify/functions/${path}?secret=wrong`),
-      env,
-      makeCtx()
-    );
-    assert.equal(r2.status, 401, path);
+    assert.equal(r.status, 404, path);
   }
+  const b1 = await worker.fetch(
+    new Request("https://algotracker.xyz/.netlify/functions/broadcast"),
+    env,
+    makeCtx()
+  );
+  assert.equal(b1.status, 401);
+  const b2 = await worker.fetch(
+    new Request("https://algotracker.xyz/.netlify/functions/broadcast?secret=wrong"),
+    env,
+    makeCtx()
+  );
+  assert.equal(b2.status, 401);
 });
 
 test("worker: non-API paths fall through to ASSETS binding", async () => {

@@ -48,11 +48,6 @@
     ]
   },
 
-  // Scheduled reminders (8:00 AM IST & 10:00 PM IST)
-  "triggers": {
-    "crons": ["30 2 * * *", "30 16 * * *"]
-  },
-
   // Workers Logs & Traces
   "observability": {
     "enabled": true,
