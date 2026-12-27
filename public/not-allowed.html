@@ -122,6 +122,7 @@
 </div>
 
 <script>
+  try { sessionStorage.removeItem('pending_q'); } catch {}
   async function handleSignOut() {
     // Load Clerk and sign out if session exists
     try {

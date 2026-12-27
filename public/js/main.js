@@ -38,6 +38,7 @@ import { AmbientSound } from './ambient.js';
 import { initPWAInstall, registerSW } from './pwa-install.js';
 import { startPerfWatch } from './perf-watch.js';
 import { FeedbackModal, ViewFeedbackModal } from './feedback.js';
+import { QuestionSpotlight } from './question-spotlight.js';
 
 /* ── Admin Panel ──────────────────────────────────────────────────
    I got tired of deploying to send an announcement. This adds a button 
@@ -668,8 +669,11 @@ initPWAInstall();
 
   if (restoreSession()) window.MockInterview.resume();
 
+  // Open deep-linked problem (?q=<lc_number>) if present; skip onboarding so overlays don't collide
+  const openedDeepLink = QuestionSpotlight.consumeDeepLink();
+
   // Show onboarding tour to first-time users (800ms delay lets the page settle)
-  setTimeout(maybeShowOnboarding, 800);
+  if (!openedDeepLink) setTimeout(maybeShowOnboarding, 800);
 
   // Show mobile warning popup
   if (window.innerWidth <= 768) {

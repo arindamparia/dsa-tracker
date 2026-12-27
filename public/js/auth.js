@@ -69,6 +69,23 @@ async function loadClerk() {
   return clerk;
 }
 
+function _getValidQueryQ() {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('q') || '';
+    return /^\d+$/.test(raw) ? raw : '';
+  } catch { return ''; }
+}
+
+function _redirectToWelcome() {
+  const q = _getValidQueryQ();
+  if (q) {
+    try { sessionStorage.setItem('pending_q', q); } catch {}
+    window.location.href = `/welcome.html?q=${encodeURIComponent(q)}`;
+  } else {
+    window.location.href = '/welcome.html';
+  }
+}
+
 export async function initAuth() {
   try {
     const clerk = await loadClerk();
@@ -79,8 +96,8 @@ export async function initAuth() {
     }
 
     if (!clerk.user) {
-      // Not signed in — loader stays in 'login' context, redirect immediately (no artificial delay)
-      window.location.href = '/welcome.html';
+      // Not signed in — preserve ?q= across login and redirect immediately
+      _redirectToWelcome();
       return false;
     }
 
@@ -90,6 +107,7 @@ export async function initAuth() {
     if (!allowAllUsers && email !== ALLOWED_EMAIL) {
       // You're not on the list. Boot them out silently so they don't break anything. 
       // Typical strict uncle behaviour.
+      try { sessionStorage.removeItem('pending_q'); } catch {}
       try { await clerk.signOut(); } catch {}
       window.location.href = '/not-allowed.html';
       return false;
@@ -99,7 +117,7 @@ export async function initAuth() {
     if (window.__setLoaderCtx) window.__setLoaderCtx('home');
     return true;
   } catch {
-    window.location.href = '/welcome.html';
+    _redirectToWelcome();
     return false;
   }
 }

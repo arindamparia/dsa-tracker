@@ -4,7 +4,9 @@
   "description": "LeetCode Algorithm Mastery Tracker with Neon DB",
   "scripts": {
     "dev": "netlify dev",
+    "dev:cf": "wrangler dev",
     "build": "node scripts/build.mjs",
+    "deploy:cf": "node scripts/build.mjs && wrangler deploy",
     "ping-index": "node scripts/ping-indexnow.js",
     "test": "node --experimental-test-module-mocks --test tests/"
   },
@@ -13,6 +15,7 @@
     "@neondatabase/serverless": "^1.0.2",
     "@upstash/ratelimit": "^2.0.8",
     "@upstash/redis": "^1.38.0",
+    "postgres": "^4.4.0",
     "pusher": "^5.3.4",
     "resend": "^6.9.4"
   },

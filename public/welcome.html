@@ -282,6 +282,31 @@
       .catch(() => '');
   })();
 
+  const _pendingQ = (() => {
+    try {
+      const fromUrl = new URLSearchParams(window.location.search).get('q') || '';
+      if (/^\d+$/.test(fromUrl)) {
+        sessionStorage.setItem('pending_q', fromUrl);
+        return fromUrl;
+      }
+      const fromStore = sessionStorage.getItem('pending_q') || '';
+      return /^\d+$/.test(fromStore) ? fromStore : '';
+    } catch { return ''; }
+  })();
+  const _returnPath = _pendingQ ? `/?q=${encodeURIComponent(_pendingQ)}` : '/';
+
+  if (_pendingQ) {
+    const card = document.querySelector('.card');
+    if (card) {
+      const pill = document.createElement('div');
+      pill.style.cssText = 'display:inline-flex;align-items:center;gap:6px;margin:0 auto 16px;padding:6px 12px;border-radius:999px;background:rgba(124,106,247,0.14);border:1px solid rgba(124,106,247,0.38);color:#c4b5fd;font-size:12px;font-family:monospace;letter-spacing:0.02em;';
+      pill.textContent = `🔗 Problem #${_pendingQ} — sign in to open`;
+      const h1 = card.querySelector('h1');
+      if (h1) h1.after(pill);
+      else card.prepend(pill);
+    }
+  }
+
   let _clerkPromise = null;
 
   function loadClerk() {
@@ -298,7 +323,7 @@
       s.onload = async () => {
         const clerk = window.Clerk;
         await clerk.load({ standardBrowser: true });
-        if (clerk.user) { window.location.replace('/'); return; }
+        if (clerk.user) { window.location.replace(_returnPath); return; }
         // User is not signed in — hide overlay, reveal the card
         revealCard();
         resolve(clerk);
@@ -326,7 +351,7 @@
     btn.textContent = 'Loading…';
     try {
       const clerk = await loadClerk();
-      if (clerk) clerk.redirectToSignIn({ fallbackRedirectUrl: window.location.origin + '/' });
+      if (clerk) clerk.redirectToSignIn({ fallbackRedirectUrl: window.location.origin + _returnPath });
     } catch {
       btn.disabled = false;
       btn.textContent = 'Sign In';
@@ -339,7 +364,7 @@
     btn.textContent = 'Loading…';
     try {
       const clerk = await loadClerk();
-      if (clerk) clerk.redirectToSignUp({ fallbackRedirectUrl: window.location.origin + '/' });
+      if (clerk) clerk.redirectToSignUp({ fallbackRedirectUrl: window.location.origin + _returnPath });
     } catch {
       btn.disabled = false;
       btn.textContent = 'Create Account';

@@ -1,0 +1,78 @@
+{
+  "name": "algotracker",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-27",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+
+  // Custom domains attached to this Worker (keeps future `wrangler deploy` in sync)
+  "routes": [
+    { "pattern": "algotracker.xyz", "custom_domain": true },
+    { "pattern": "www.algotracker.xyz", "custom_domain": true }
+  ],
+
+  // Keep compute right next to Neon Postgres in AWS Singapore (ap-southeast-1)
+  "placement": {
+    "region": "aws:ap-southeast-1"
+  },
+
+  // Static files served directly from Cloudflare's edge (zero Worker CPU on HTML/CSS/JS)
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/.netlify/functions/*"]
+  },
+
+  // Neon Postgres Singapore via Hyperdrive (caching disabled so writes are immediately visible)
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "0ee30044863c425fa5934ec9b5a2150e"
+    }
+  ],
+
+  // Async Ghost Replay generation (replaces Netlify Background Function)
+  "queues": {
+    "producers": [
+      {
+        "binding": "GHOST_QUEUE",
+        "queue": "algotracker-ghost-gen"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "algotracker-ghost-gen",
+        "max_batch_size": 1,
+        "max_retries": 0
+      }
+    ]
+  },
+
+  // Scheduled reminders (8:00 AM IST & 10:00 PM IST)
+  "triggers": {
+    "crons": ["30 2 * * *", "30 16 * * *"]
+  },
+
+  // Workers Logs & Traces
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  },
+
+  // Public non-secret config (secrets uploaded via `wrangler secret put`)
+  "vars": {
+    "URL": "https://algotracker.xyz",
+    "ALLOWED_ORIGIN": "https://algotracker.xyz",
+    "ALLOW_ALL_USERS": "true",
+    "CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsuYWxnb3RyYWNrZXIueHl6JA",
+    "RESEND_FROM_EMAIL": "algotracker@algotracker.xyz",
+    "MIN_CLIENT_VERSION": "0.0.0"
+  }
+}

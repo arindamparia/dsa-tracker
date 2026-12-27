@@ -1,0 +1,145 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.mjs";
+import { ghostChannel } from "../src/lib/ghost-events.mjs";
+import { escapeHtml, timingSafeEqualStr } from "../src/lib/http.mjs";
+
+const makeEnv = (overrides = {}) => ({
+  URL: "https://algotracker.xyz",
+  ALLOWED_ORIGIN: "https://algotracker.xyz",
+  ALLOW_ALL_USERS: "true",
+  CLERK_PUBLISHABLE_KEY: "pk_test_123",
+  MIN_CLIENT_VERSION: "0.0.0",
+  ASSETS: {
+    fetch: async (req) => new Response("asset:" + new URL(req.url).pathname, { status: 200 }),
+  },
+  ...overrides,
+});
+
+const makeCtx = () => {
+  const pending = [];
+  return {
+    pending,
+    waitUntil(p) {
+      pending.push(p);
+    },
+  };
+};
+
+test("worker: clerk-config returns pk, allowAllUsers, CORS, and no-store headers", async () => {
+  const res = await worker.fetch(
+    new Request("https://algotracker.xyz/.netlify/functions/clerk-config"),
+    makeEnv(),
+    makeCtx()
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.pk, "pk_test_123");
+  assert.equal(body.allowAllUsers, true);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), "https://algotracker.xyz");
+  assert.match(res.headers.get("Cache-Control") || "", /no-store/);
+  assert.equal(res.headers.get("X-Frame-Options"), "DENY");
+});
+
+test("worker: OPTIONS preflight succeeds even when version gate is enabled", async () => {
+  const res = await worker.fetch(
+    new Request("https://algotracker.xyz/.netlify/functions/get-questions", { method: "OPTIONS" }),
+    makeEnv({ MIN_CLIENT_VERSION: "9.9.9" }),
+    makeCtx()
+  );
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), "https://algotracker.xyz");
+});
+
+test("worker: version-gate blocks outdated clients with 426 and allows current + excluded paths", async () => {
+  const env = makeEnv({ MIN_CLIENT_VERSION: "1.2.0" });
+
+  const old = await worker.fetch(
+    new Request("https://algotracker.xyz/.netlify/functions/get-questions", {
+      headers: { "X-Client-Version": "1.1.9" },
+    }),
+    env,
+    makeCtx()
+  );
+  assert.equal(old.status, 426);
+
+  const missing = await worker.fetch(
+    new Request("https://algotracker.xyz/.netlify/functions/get-questions"),
+    env,
+    makeCtx()
+  );
+  assert.equal(missing.status, 426);
+
+  const excluded = await worker.fetch(
+    new Request("https://algotracker.xyz/.netlify/functions/clerk-config"),
+    env,
+    makeCtx()
+  );
+  assert.equal(excluded.status, 200);
+
+  const current = await worker.fetch(
+    new Request("https://algotracker.xyz/.netlify/functions/get-questions", {
+      headers: { "X-Client-Version": "1.2.0" },
+    }),
+    env,
+    makeCtx()
+  );
+  // Passes version gate and fails auth (401)
+  assert.equal(current.status, 401);
+});
+
+test("worker: unknown API route returns 404 JSON", async () => {
+  const res = await worker.fetch(
+    new Request("https://algotracker.xyz/.netlify/functions/does-not-exist"),
+    makeEnv(),
+    makeCtx()
+  );
+  assert.equal(res.status, 404);
+});
+
+test("worker: cp-proxy rejects non-cp-algorithms URLs with 403 and SAMEORIGIN", async () => {
+  const res = await worker.fetch(
+    new Request("https://algotracker.xyz/.netlify/functions/cp-proxy?url=https://evil.example/"),
+    makeEnv(),
+    makeCtx()
+  );
+  assert.equal(res.status, 403);
+  assert.equal(res.headers.get("X-Frame-Options"), "SAMEORIGIN");
+});
+
+test("worker: reminder endpoints reject missing/wrong secret with 401", async () => {
+  const env = makeEnv({ REMINDER_SECRET: "super-secret" });
+  for (const path of ["morning-reminder", "night-reminder", "broadcast"]) {
+    const r1 = await worker.fetch(
+      new Request(`https://algotracker.xyz/.netlify/functions/${path}`),
+      env,
+      makeCtx()
+    );
+    assert.equal(r1.status, 401, path);
+    const r2 = await worker.fetch(
+      new Request(`https://algotracker.xyz/.netlify/functions/${path}?secret=wrong`),
+      env,
+      makeCtx()
+    );
+    assert.equal(r2.status, 401, path);
+  }
+});
+
+test("worker: non-API paths fall through to ASSETS binding", async () => {
+  const res = await worker.fetch(
+    new Request("https://algotracker.xyz/welcome.html"),
+    makeEnv(),
+    makeCtx()
+  );
+  assert.equal(res.status, 200);
+  assert.equal(await res.text(), "asset:/welcome.html");
+});
+
+test("helpers: escapeHtml, timingSafeEqualStr, ghostChannel", () => {
+  assert.equal(escapeHtml('<script>"x"&\'y\'</script>'), "&lt;script&gt;&quot;x&quot;&amp;&#39;y&#39;&lt;/script&gt;");
+  assert.equal(timingSafeEqualStr("abc", "abc"), true);
+  assert.equal(timingSafeEqualStr("abc", "abd"), false);
+  assert.equal(timingSafeEqualStr("", ""), false);
+  assert.equal(ghostChannel(25, "C++"), "ghost-25-cpp");
+  assert.equal(ghostChannel(25, "C#"), "ghost-25-cs");
+});

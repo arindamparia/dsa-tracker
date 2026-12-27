@@ -18,26 +18,28 @@ export async function toggleCheck(lc, _si) {
   q.solved_at = newDone ? new Date().toISOString() : null;
 
   const chk = document.getElementById(`chk-${lc}`);
-  chk.classList.toggle('checked', newDone);
-  if (newDone) {
+  chk?.classList.toggle('checked', newDone);
+  if (newDone && chk) {
     try { animate(chk, { scale: [0.8, 1] }, { type: "spring", stiffness: 400, damping: 15 }); } catch {}
   }
 
   const rowEl = document.getElementById(`row-${lc}`);
-  rowEl.classList.toggle('done-row', newDone);
+  rowEl?.classList.toggle('done-row', newDone);
 
-  if (newDone) {
-    rowEl.classList.add('solved-today');
-    const nameLink = rowEl.querySelector('.prob-name a');
-    if (nameLink && !rowEl.querySelector('.today-badge')) {
-      const badge = document.createElement('span');
-      badge.className = 'today-badge';
-      badge.textContent = 'TODAY';
-      nameLink.after(badge);
+  if (rowEl) {
+    if (newDone) {
+      rowEl.classList.add('solved-today');
+      const nameLink = rowEl.querySelector('.prob-name a');
+      if (nameLink && !rowEl.querySelector('.today-badge')) {
+        const badge = document.createElement('span');
+        badge.className = 'today-badge';
+        badge.textContent = 'TODAY';
+        nameLink.after(badge);
+      }
+    } else {
+      rowEl.classList.remove('solved-today');
+      rowEl.querySelector('.today-badge')?.remove();
     }
-  } else {
-    rowEl.classList.remove('solved-today');
-    rowEl.querySelector('.today-badge')?.remove();
   }
 
   if (newDone && q.difficulty === 'Hard') {
