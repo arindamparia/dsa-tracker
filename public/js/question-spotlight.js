@@ -4,10 +4,19 @@
  * AI.getHint, AI.analyze, SocraticChat, GhostEngine, SimilarProblems).
  */
 import { state } from './state.js';
-import { escapeHtml, groupBySections, lockScroll, unlockScroll, smoothTransition } from './utils.js';
+import { groupBySections, lockScroll, unlockScroll, smoothTransition } from './utils.js';
 import { showToast } from './toast.js';
 import { toggleCheck, toggleReview } from './progress.js';
 import { applyFilters } from './filters.js';
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function detectPlatform(url) {
   if (!url) return 'LeetCode';
