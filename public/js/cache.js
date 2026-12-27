@@ -9,7 +9,7 @@ const PROGRESS_TTL    = 15 * 60 * 1000; // 15 minutes
 
 const USER_KEY    = 'dsa_user_profile';
 const USER_TS_KEY = 'dsa_user_ts';
-const USER_TTL    = 5 * 60 * 1000;
+const USER_TTL    = 30 * 1000; // 30s — keeps upgrades/promotions near-instant while avoiding spam
 
 export const UserCache = {
   get() {
@@ -18,6 +18,11 @@ export const UserCache = {
       if (Date.now() - ts > USER_TTL) return null;
       return lsGet(USER_KEY, null);
     } catch { return null; }
+  },
+
+  /** Returns cached profile regardless of TTL (for instant first paint / SWR). */
+  getStale() {
+    try { return lsGet(USER_KEY, null); } catch { return null; }
   },
 
   set(profile) {

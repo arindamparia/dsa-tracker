@@ -335,7 +335,7 @@ export function buildComebackEmail({
     ${problemCard}
     <p style="margin:0 0 8px;font-size:10px;font-family:monospace;text-transform:uppercase;letter-spacing:1.6px;color:#7c7c9a;">What's New</p>
     <table width="100%" cellpadding="0" cellspacing="0" style="background:#161624;border:1px solid #26263a;border-radius:12px;padding:8px 18px;margin-bottom:22px;">
-      ${featureRow("⚡", "5× Faster Globally (Cloudflare Edge)", "Moved to Cloudflare Workers + Singapore Hyperdrive. Pages and progress sync now load in a blink.")}
+      ${featureRow("⚡", "5× Faster Everywhere", "We completely rebuilt our backend for speed. Pages, progress sync, and study tools now load almost instantly.")}
       ${featureRow("🔗", "Shareable Problem Spotlight Links", "Click Share on any problem to send a direct link (/?q=1) that opens a clean quick-action card right after login.")}
       ${featureRow("👻", "Ghost Replay & Snowy Chat", "Stuck on a Hard problem? Watch the optimal code typed out live with intuition, dry run, and live Q&A.")}
       ${featureRow("💬", "Socratic Mock Interviews", "Practice explaining your approach out loud — Snowy probes your logic like a real interviewer.")}
@@ -350,7 +350,7 @@ export function buildComebackEmail({
     ``,
     `We've missed seeing you on the grind! AlgoTracker just shipped a huge speed & feature upgrade:`,
     (customNote || "").trim() ? `\n${customNote.trim()}\n` : "",
-    `- 5× Faster on Cloudflare Edge + Singapore Hyperdrive`,
+    `- 5× Faster page loads and instant progress sync`,
     `- Shareable Problem Links (/?q=<number>) with a quick-action Spotlight card`,
     `- Ghost Replay Engine for Hard problems + live Snowy Q&A`,
     `- Socratic Mock Interviews`,

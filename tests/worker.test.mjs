@@ -187,5 +187,7 @@ test("admin emails: role, subscription, ai access, and comeback templates escape
   assert.ok(comeback.html.includes("https://algotracker.xyz/?q=42"));
   assert.ok(comeback.html.includes("25 / 100 solved"));
   assert.ok(!comeback.html.includes("<script>x</script>"));
+  assert.ok(!/cloudflare|hyperdrive|workers/i.test(comeback.html), "must not leak infra details");
+  assert.ok(!/cloudflare|hyperdrive|workers/i.test(comeback.text), "must not leak infra details");
   assert.ok(comeback.headers["List-Unsubscribe"].includes("unsubscribe?email="));
 });
