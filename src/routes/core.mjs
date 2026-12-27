@@ -192,7 +192,7 @@ export async function handleGetUserSettings(request, env, ctx, headers) {
         name       = COALESCE(NULLIF(users.name, ''), EXCLUDED.clerk_name),
         image_url  = COALESCE(EXCLUDED.image_url, users.image_url),
         last_active = NOW()
-      RETURNING is_subscribed, reminders_enabled, reminder_email, name, phone, role, clerk_name, image_url
+      RETURNING is_subscribed, reminders_enabled, reminder_email, name, phone, role, clerk_name, image_url, ai_access, ai_daily_limit
     `);
 
     if (!row) {
@@ -210,6 +210,8 @@ export async function handleGetUserSettings(request, env, ctx, headers) {
         user_role: row.role ?? "USER",
         clerk_name: row.clerk_name ?? null,
         image_url: row.image_url ?? null,
+        ai_access: row.ai_access ?? true,
+        ai_daily_limit: row.ai_daily_limit ?? 4,
       },
       200,
       headers

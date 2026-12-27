@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import worker from "../src/index.mjs";
 import { ghostChannel } from "../src/lib/ghost-events.mjs";
 import { escapeHtml, timingSafeEqualStr } from "../src/lib/http.mjs";
+import {
+  buildAiAccessEmail,
+  buildComebackEmail,
+  buildRoleChangeEmail,
+  buildSubscriptionEmail,
+} from "../src/lib/admin-emails.mjs";
 
 const makeEnv = (overrides = {}) => ({
   URL: "https://algotracker.xyz",
@@ -142,4 +148,44 @@ test("helpers: escapeHtml, timingSafeEqualStr, ghostChannel", () => {
   assert.equal(timingSafeEqualStr("", ""), false);
   assert.equal(ghostChannel(25, "C++"), "ghost-25-cpp");
   assert.equal(ghostChannel(25, "C#"), "ghost-25-cs");
+});
+
+test("admin emails: role, subscription, ai access, and comeback templates escape HTML and include deep links", () => {
+  const siteUrl = "https://algotracker.xyz";
+
+  const promo = buildRoleChangeEmail({
+    name: '<img src=x onerror=alert(1)>',
+    email: "alice@example.com",
+    newRole: "ADMIN",
+    promotedBy: "owner@example.com",
+    siteUrl,
+  });
+  assert.match(promo.subject, /promoted to Admin/i);
+  assert.ok(!promo.html.includes("<img src=x"), "name must be escaped");
+  assert.ok(promo.html.includes("Admin Panel"));
+
+  const demo = buildRoleChangeEmail({ name: "Alice", email: "alice@example.com", newRole: "USER", siteUrl });
+  assert.match(demo.subject, /role has been updated/i);
+
+  const pro = buildSubscriptionEmail({ name: "Bob", email: "bob@example.com", isSubscribed: true, dailyLimit: 4, siteUrl });
+  assert.match(pro.subject, /Pro/i);
+  assert.ok(pro.html.includes("10 AI Code Analyses"));
+
+  const aiOff = buildAiAccessEmail({ name: "Bob", email: "bob@example.com", enabled: false, siteUrl });
+  assert.match(aiOff.subject, /AI Access/i);
+
+  const comeback = buildComebackEmail({
+    user: { email: "bob@example.com", send_to: "bob@example.com", name: "Bob <b>" },
+    problem: { lc_number: 42, name: "Trapping Rain Water", difficulty: "Hard", topic: "Stack", url: "https://leetcode.com/problems/trapping-rain-water/" },
+    done: 25,
+    total: 100,
+    siteUrl,
+    customNote: "Welcome back <script>x</script>",
+    isTest: true,
+  });
+  assert.ok(comeback.subject.startsWith("[TEST] "));
+  assert.ok(comeback.html.includes("https://algotracker.xyz/?q=42"));
+  assert.ok(comeback.html.includes("25 / 100 solved"));
+  assert.ok(!comeback.html.includes("<script>x</script>"));
+  assert.ok(comeback.headers["List-Unsubscribe"].includes("unsubscribe?email="));
 });

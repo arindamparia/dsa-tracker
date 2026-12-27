@@ -3,6 +3,13 @@ import { createDb } from "../lib/db.mjs";
 import { invalidateAccessCache } from "../lib/ai-gate.mjs";
 import { callAI } from "../lib/ai-service.mjs";
 import { PROMPT_INJECTION_DEFENSE } from "../lib/ai-config.mjs";
+import {
+  buildAiAccessEmail,
+  buildComebackEmail,
+  buildRoleChangeEmail,
+  buildSubscriptionEmail,
+  sendAdminActionEmail,
+} from "../lib/admin-emails.mjs";
 import { escapeHtml, htmlResponse, jsonResponse, textResponse } from "../lib/http.mjs";
 
 const ADMIN_EMAIL = "arindamparia321@gmail.com";
@@ -62,39 +69,94 @@ async function verifyAdmin(request, env, sql) {
 
 export async function handleAdminUsers(request, url, env, ctx, headers) {
   const sql = createDb(env, ctx);
+  const siteUrl = env.URL || "https://algotracker.xyz";
   try {
+    let callerEmail;
     try {
-      await verifyAdmin(request, env, sql);
+      callerEmail = await verifyAdmin(request, env, sql);
     } catch (err) {
       return jsonResponse({ ok: false, error: err.message }, err.statusCode || 401, headers);
     }
 
     if (request.method === "GET") {
       try {
+        if (url.searchParams.get("stats") === "1") {
+          const [[userStats], [qStats], [fbStats], [solveStats]] = await Promise.all([
+            sql`
+              SELECT
+                COUNT(*)::int AS total_users,
+                COUNT(*) FILTER (WHERE last_active >= NOW() - INTERVAL '7 days')::int AS active_7d,
+                COUNT(*) FILTER (WHERE last_active IS NULL OR last_active < NOW() - INTERVAL '7 days')::int AS inactive_7d,
+                COUNT(*) FILTER (WHERE is_subscribed = TRUE)::int AS subscribed,
+                COUNT(*) FILTER (WHERE role = 'ADMIN')::int AS admins,
+                COUNT(*) FILTER (WHERE ai_access = TRUE)::int AS ai_enabled,
+                COUNT(*) FILTER (WHERE COALESCE(broadcast_unsubscribed, FALSE) = TRUE)::int AS unsubscribed
+              FROM users
+            `,
+            sql`SELECT COUNT(*)::int AS total_questions FROM questions`,
+            sql`SELECT COUNT(*)::int AS total_feedback FROM feedback WHERE is_genuine = TRUE`,
+            sql`SELECT COUNT(*)::int AS total_solves FROM progress WHERE is_done = TRUE`,
+          ]);
+          return jsonResponse(
+            {
+              ok: true,
+              stats: {
+                ...userStats,
+                total_questions: qStats?.total_questions ?? 0,
+                total_feedback: fbStats?.total_feedback ?? 0,
+                total_solves: solveStats?.total_solves ?? 0,
+              },
+            },
+            200,
+            headers
+          );
+        }
+
         const q = (url.searchParams.get("q") || "").trim().toLowerCase();
-        const limit = Math.min(parseInt(url.searchParams.get("limit") || "50", 10) || 50, 50);
+        const filter = (url.searchParams.get("filter") || "all").toLowerCase();
+        const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "100", 10) || 100, 1), 200);
+        const searchPattern = q ? `%${q}%` : null;
 
-        const users = q
-          ? await sql`
-              SELECT email, COALESCE(clerk_name, name, '') AS name,
-                     role, is_subscribed, ai_access, ai_daily_limit,
-                     last_active, created_at
-              FROM users
-              WHERE LOWER(email) LIKE ${"%" + q + "%"}
-                 OR LOWER(COALESCE(clerk_name, name, '')) LIKE ${"%" + q + "%"}
-              ORDER BY last_active DESC NULLS LAST
-              LIMIT ${limit}
-            `
-          : await sql`
-              SELECT email, COALESCE(clerk_name, name, '') AS name,
-                     role, is_subscribed, ai_access, ai_daily_limit,
-                     last_active, created_at
-              FROM users
-              ORDER BY last_active DESC NULLS LAST
-              LIMIT ${limit}
-            `;
+        const users = await sql`
+          SELECT
+            u.email,
+            COALESCE(NULLIF(TRIM(u.clerk_name), ''), NULLIF(TRIM(u.name), ''), '') AS name,
+            u.role,
+            u.is_subscribed,
+            u.ai_access,
+            u.ai_daily_limit,
+            COALESCE(u.reminders_enabled, FALSE) AS reminders_enabled,
+            COALESCE(u.broadcast_unsubscribed, FALSE) AS broadcast_unsubscribed,
+            u.image_url,
+            u.last_active,
+            u.created_at,
+            COALESCE(p.solved_count, 0)::int AS solved_count
+          FROM users u
+          LEFT JOIN (
+            SELECT user_email, COUNT(*) AS solved_count
+            FROM progress
+            WHERE is_done = TRUE
+            GROUP BY user_email
+          ) p ON p.user_email = u.email
+          WHERE (
+            ${searchPattern}::text IS NULL
+            OR LOWER(u.email) LIKE ${searchPattern}
+            OR LOWER(COALESCE(u.clerk_name, u.name, '')) LIKE ${searchPattern}
+          )
+          AND (
+            ${filter} = 'all'
+            OR (${filter} = 'pro' AND u.is_subscribed = TRUE)
+            OR (${filter} = 'admins' AND u.role = 'ADMIN')
+            OR (${filter} = 'inactive' AND (u.last_active IS NULL OR u.last_active < NOW() - INTERVAL '7 days'))
+            OR (${filter} = 'free' AND COALESCE(u.is_subscribed, FALSE) = FALSE AND u.role <> 'ADMIN')
+            OR (${filter} = 'ai_paused' AND u.ai_access = FALSE)
+            OR (${filter} = 'unsubscribed' AND COALESCE(u.broadcast_unsubscribed, FALSE) = TRUE)
+          )
+          ORDER BY u.last_active DESC NULLS LAST
+          LIMIT ${limit}
+        `;
 
-        return jsonResponse({ ok: true, users }, 200, headers);
+        return jsonResponse({ ok: true, users, caller_email: callerEmail, owner_email: ADMIN_EMAIL }, 200, headers);
       } catch (err) {
         console.error(JSON.stringify({ level: "error", message: "admin-users GET error", error: err.message }));
         return jsonResponse({ ok: false, error: "Internal server error" }, 500, headers);
@@ -104,60 +166,188 @@ export async function handleAdminUsers(request, url, env, ctx, headers) {
     if (request.method === "POST") {
       try {
         const body = (await request.json()) || {};
-        const { action, target_email, value } = body;
+        const { action, target_email, value, send_email = true } = body;
 
-        if (!["set_ai_access", "set_daily_limit", "set_subscribed"].includes(action)) {
+        const validActions = [
+          "set_ai_access",
+          "set_daily_limit",
+          "set_subscribed",
+          "set_role",
+          "send_comeback",
+        ];
+        if (!validActions.includes(action)) {
           return jsonResponse({ ok: false, error: "Invalid action" }, 400, headers);
         }
         if (!target_email || typeof target_email !== "string" || !target_email.includes("@")) {
           return jsonResponse({ ok: false, error: "Invalid target_email" }, 400, headers);
         }
-        if (action === "set_ai_access" && typeof value !== "boolean") {
-          return jsonResponse({ ok: false, error: "value must be boolean for set_ai_access" }, 400, headers);
+        if ((action === "set_ai_access" || action === "set_subscribed") && typeof value !== "boolean") {
+          return jsonResponse({ ok: false, error: `value must be boolean for ${action}` }, 400, headers);
         }
-        if (action === "set_daily_limit" && (typeof value !== "number" || value < 1)) {
+        if (action === "set_daily_limit" && (typeof value !== "number" || !Number.isFinite(value) || value < 1)) {
           return jsonResponse({ ok: false, error: "value must be a positive number for set_daily_limit" }, 400, headers);
+        }
+        if (action === "set_role" && !["USER", "ADMIN"].includes(value)) {
+          return jsonResponse({ ok: false, error: "value must be USER or ADMIN" }, 400, headers);
         }
 
         const safeEmail = target_email.trim().toLowerCase();
-        const [target] = await sql`SELECT email FROM users WHERE email = ${safeEmail} LIMIT 1`;
+        const [target] = await sql`
+          SELECT email, COALESCE(NULLIF(TRIM(clerk_name), ''), NULLIF(TRIM(name), ''), '') AS name,
+                 COALESCE(NULLIF(TRIM(reminder_email), ''), email) AS send_to,
+                 role, is_subscribed, ai_access, ai_daily_limit
+          FROM users WHERE email = ${safeEmail} LIMIT 1
+        `;
         if (!target) {
           return jsonResponse({ ok: false, error: "User not found" }, 404, headers);
         }
 
+        if (action === "set_role") {
+          if (value === "USER" && safeEmail === ADMIN_EMAIL) {
+            return jsonResponse({ ok: false, error: "The owner account cannot be demoted." }, 400, headers);
+          }
+          if (value === "USER" && safeEmail === callerEmail) {
+            return jsonResponse({ ok: false, error: "You cannot demote yourself." }, 400, headers);
+          }
+        }
+
         let updated;
+        let emailPayload = null;
+
         if (action === "set_subscribed") {
           [updated] = value
             ? await sql`
                 UPDATE users SET is_subscribed = true, ai_access = true
                 WHERE email = ${safeEmail}
-                RETURNING email, COALESCE(clerk_name, name, '') AS name, role, is_subscribed, ai_access, ai_daily_limit, last_active, created_at
+                RETURNING email, COALESCE(NULLIF(TRIM(clerk_name), ''), NULLIF(TRIM(name), ''), '') AS name,
+                          role, is_subscribed, ai_access, ai_daily_limit,
+                          COALESCE(reminders_enabled, FALSE) AS reminders_enabled,
+                          COALESCE(broadcast_unsubscribed, FALSE) AS broadcast_unsubscribed,
+                          image_url, last_active, created_at
               `
             : await sql`
                 UPDATE users SET is_subscribed = false
                 WHERE email = ${safeEmail}
-                RETURNING email, COALESCE(clerk_name, name, '') AS name, role, is_subscribed, ai_access, ai_daily_limit, last_active, created_at
+                RETURNING email, COALESCE(NULLIF(TRIM(clerk_name), ''), NULLIF(TRIM(name), ''), '') AS name,
+                          role, is_subscribed, ai_access, ai_daily_limit,
+                          COALESCE(reminders_enabled, FALSE) AS reminders_enabled,
+                          COALESCE(broadcast_unsubscribed, FALSE) AS broadcast_unsubscribed,
+                          image_url, last_active, created_at
               `;
+          if (send_email && target.is_subscribed !== value) {
+            emailPayload = buildSubscriptionEmail({
+              name: updated.name,
+              email: updated.email,
+              isSubscribed: value,
+              dailyLimit: updated.ai_daily_limit,
+              siteUrl,
+            });
+          }
         } else if (action === "set_ai_access") {
           [updated] = await sql`
             UPDATE users SET ai_access = ${value}
             WHERE email = ${safeEmail}
-            RETURNING email, COALESCE(clerk_name, name, '') AS name, role, is_subscribed, ai_access, ai_daily_limit, last_active, created_at
+            RETURNING email, COALESCE(NULLIF(TRIM(clerk_name), ''), NULLIF(TRIM(name), ''), '') AS name,
+                      role, is_subscribed, ai_access, ai_daily_limit,
+                      COALESCE(reminders_enabled, FALSE) AS reminders_enabled,
+                      COALESCE(broadcast_unsubscribed, FALSE) AS broadcast_unsubscribed,
+                      image_url, last_active, created_at
           `;
-        } else {
-          const clampedLimit = Math.max(1, Math.min(50, Math.floor(Number(value))));
-          if (!Number.isFinite(clampedLimit)) {
-            return jsonResponse({ ok: false, error: "Invalid limit value" }, 400, headers);
+          if (send_email && target.ai_access !== value) {
+            emailPayload = buildAiAccessEmail({
+              name: updated.name,
+              email: updated.email,
+              enabled: value,
+              dailyLimit: updated.ai_daily_limit,
+              siteUrl,
+            });
           }
+        } else if (action === "set_role") {
+          [updated] = value === "ADMIN"
+            ? await sql`
+                UPDATE users SET role = 'ADMIN', is_subscribed = true, ai_access = true
+                WHERE email = ${safeEmail}
+                RETURNING email, COALESCE(NULLIF(TRIM(clerk_name), ''), NULLIF(TRIM(name), ''), '') AS name,
+                          role, is_subscribed, ai_access, ai_daily_limit,
+                          COALESCE(reminders_enabled, FALSE) AS reminders_enabled,
+                          COALESCE(broadcast_unsubscribed, FALSE) AS broadcast_unsubscribed,
+                          image_url, last_active, created_at
+              `
+            : await sql`
+                UPDATE users SET role = 'USER'
+                WHERE email = ${safeEmail}
+                RETURNING email, COALESCE(NULLIF(TRIM(clerk_name), ''), NULLIF(TRIM(name), ''), '') AS name,
+                          role, is_subscribed, ai_access, ai_daily_limit,
+                          COALESCE(reminders_enabled, FALSE) AS reminders_enabled,
+                          COALESCE(broadcast_unsubscribed, FALSE) AS broadcast_unsubscribed,
+                          image_url, last_active, created_at
+              `;
+          if (send_email && target.role !== value) {
+            emailPayload = buildRoleChangeEmail({
+              name: updated.name,
+              email: updated.email,
+              newRole: value,
+              promotedBy: callerEmail,
+              siteUrl,
+            });
+          }
+        } else if (action === "set_daily_limit") {
+          const clampedLimit = Math.max(1, Math.min(50, Math.floor(Number(value))));
           [updated] = await sql`
             UPDATE users SET ai_daily_limit = ${clampedLimit}
             WHERE email = ${safeEmail}
-            RETURNING email, COALESCE(clerk_name, name, '') AS name, role, is_subscribed, ai_access, ai_daily_limit, last_active, created_at
+            RETURNING email, COALESCE(NULLIF(TRIM(clerk_name), ''), NULLIF(TRIM(name), ''), '') AS name,
+                      role, is_subscribed, ai_access, ai_daily_limit,
+                      COALESCE(reminders_enabled, FALSE) AS reminders_enabled,
+                      COALESCE(broadcast_unsubscribed, FALSE) AS broadcast_unsubscribed,
+                      image_url, last_active, created_at
           `;
+        } else if (action === "send_comeback") {
+          const [[{ total }], [{ done }], [problem]] = await Promise.all([
+            sql`SELECT COUNT(*)::int AS total FROM questions`,
+            sql`SELECT COUNT(*)::int AS done FROM progress WHERE user_email = ${safeEmail} AND is_done = TRUE`,
+            sql`
+              SELECT q.name, q.lc_number, q.difficulty, q.topic, q.url
+              FROM questions q
+              LEFT JOIN progress p ON p.lc_number = q.lc_number AND p.user_email = ${safeEmail}
+              WHERE COALESCE(p.is_done, FALSE) = FALSE
+              ORDER BY RANDOM()
+              LIMIT 1
+            `,
+          ]);
+          const payload = buildComebackEmail({
+            user: { email: target.email, send_to: target.send_to, name: target.name },
+            problem: problem || null,
+            done: Number(done || 0),
+            total: Number(total || 0),
+            siteUrl,
+            isTest: false,
+          });
+          const mailRes = await sendAdminActionEmail(env, payload);
+          if (!mailRes.ok) {
+            return jsonResponse({ ok: false, error: mailRes.error || "Email failed to send" }, 502, headers);
+          }
+          return jsonResponse({ ok: true, email_sent: true }, 200, headers);
         }
 
-        ctx.waitUntil(invalidateAccessCache(env, safeEmail));
-        return jsonResponse({ ok: true, user: updated }, 200, headers);
+        if (ctx?.waitUntil) {
+          ctx.waitUntil(invalidateAccessCache(env, safeEmail));
+        } else {
+          await invalidateAccessCache(env, safeEmail);
+        }
+
+        let emailQueued = false;
+        if (emailPayload) {
+          emailQueued = true;
+          const sendPromise = sendAdminActionEmail(env, emailPayload);
+          if (ctx?.waitUntil) {
+            ctx.waitUntil(sendPromise);
+          } else {
+            await sendPromise;
+          }
+        }
+
+        return jsonResponse({ ok: true, user: updated, email_queued: emailQueued }, 200, headers);
       } catch (err) {
         console.error(JSON.stringify({ level: "error", message: "admin-users POST error", error: err.message }));
         return jsonResponse({ ok: false, error: "Internal server error" }, 500, headers);

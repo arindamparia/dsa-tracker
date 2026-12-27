@@ -1,5 +1,6 @@
 import { state } from './state.js';
 import { UserCache } from './cache.js';
+import { refreshUserSettings } from './data.js';
 import { showToast } from './toast.js';
 import { getUserEmail } from './auth.js';
 import { handleError } from './errors.js';
@@ -122,7 +123,35 @@ export const UserProfile = {
     if (emailEl)  emailEl.textContent  = email;
 
     const planBadge = document.getElementById('up-plan-badge');
-    if (planBadge) planBadge.style.display = state.isSubscribed ? 'flex' : 'none';
+    if (planBadge) planBadge.style.display = state.isSubscribed ? 'inline-flex' : 'none';
+
+    const renderStatusStrip = () => {
+      const strip = document.getElementById('up-status-strip');
+      if (!strip) return;
+      const isAdmin = state.userRole === 'ADMIN';
+      const aiOn = state.aiAccess !== false;
+      const baseLim = state.aiDailyLimit ?? 4;
+      const effectiveLim = state.isSubscribed && baseLim < 10 ? 10 : baseLim;
+      const chips = [];
+      if (isAdmin) {
+        chips.push('<span class="up-status-chip up-status-chip--admin">🛡 ADMIN</span>');
+        chips.push('<span class="up-status-chip up-status-chip--ai">⚡ AI: Unlimited</span>');
+      } else {
+        if (!state.isSubscribed) chips.push('<span class="up-status-chip">Free Plan</span>');
+        chips.push(
+          aiOn
+            ? `<span class="up-status-chip up-status-chip--ai">⚡ AI: ${effectiveLim}/day</span>`
+            : '<span class="up-status-chip up-status-chip--off">⏸ AI Paused</span>'
+        );
+      }
+      strip.innerHTML = chips.join('');
+    };
+    renderStatusStrip();
+    // Refresh in background so recent admin promotions/upgrades show up immediately
+    refreshUserSettings(true).then(() => {
+      if (planBadge) planBadge.style.display = state.isSubscribed ? 'inline-flex' : 'none';
+      renderStatusStrip();
+    }).catch(() => {});
 
     if (codeEl && !codeEl.options.length) {
       codeEl.innerHTML = buildCountryOptions(code);

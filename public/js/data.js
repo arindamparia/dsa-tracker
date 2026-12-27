@@ -44,6 +44,8 @@ function applyUserProfile(data) {
   state.userRole         = data.user_role         ?? 'USER';
   state.clerkName        = data.clerk_name        ?? null;
   state.imageUrl         = data.image_url         ?? null;
+  state.aiAccess         = data.ai_access         ?? true;
+  state.aiDailyLimit     = data.ai_daily_limit    ?? 4;
 }
 
 export async function refreshUserSettings(force = false) {
@@ -70,6 +72,8 @@ export async function refreshUserSettings(force = false) {
       clerk_name:        data.clerk_name,
       user_role:         data.user_role,
       image_url:         data.image_url ?? null,
+      ai_access:         data.ai_access ?? true,
+      ai_daily_limit:    data.ai_daily_limit ?? 4,
     });
     if (state.userName) {
       const nameSpan = document.querySelector('#hdr-user-meta .hdr-chip-name');

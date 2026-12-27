@@ -87,9 +87,13 @@ export const AddQuestionModal = {
       showToast(`✓ LC #${lc} "${name}" added!`, 'success');
 
       setTimeout(() => {
-        const el = document.getElementById(`row-${lc}`);
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 200);
+        if (window.QuestionSpotlight?.jumpToRow) {
+          window.QuestionSpotlight.jumpToRow(lc);
+        } else {
+          const el = document.getElementById(`row-${lc}`);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 150);
     } catch (err) {
       errEl.textContent = err.message;
       errEl.classList.add('show');

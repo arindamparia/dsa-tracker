@@ -620,65 +620,137 @@ html:has(#page-loader){overflow:hidden}
 
 <!-- ADMIN PANEL MODAL -->
 <div class="modal-overlay" id="admin-panel-modal" onclick="AdminPanel.handleOverlayClick(event)">
-  <div class="modal" style="max-width:700px;">
+  <div class="modal ap-modal">
     <div class="admin-panel-header">
       <div class="admin-panel-badge">Admin</div>
-      <div class="modal-title" style="margin-bottom:2px;">Admin Panel</div>
-      <div class="modal-sub" style="margin-bottom:0;">Restricted controls — visible to admins only</div>
+      <div class="modal-title" style="margin-bottom:2px;">Admin Control Center</div>
+      <div class="modal-sub" style="margin-bottom:0;">Manage users, roles, Pro/AI access, questions, feedback &amp; comeback emails</div>
     </div>
-    <div class="admin-panel-grid">
-      <div class="admin-action-card">
-        <div class="admin-action-icon admin-action-icon--green">+</div>
-        <div class="admin-action-body">
-          <div class="admin-action-label">Add Question</div>
-          <div class="admin-action-desc">Add a new problem to the tracker</div>
-        </div>
-        <button class="btn-submit admin-action-btn" onclick="AdminPanel.close(); setTimeout(openModal, 120)">Open</button>
+
+    <!-- Home View -->
+    <div id="ap-home-view">
+      <div id="ap-stats-grid" class="ap-stats-grid">
+        <div class="ap-stat-card"><div class="ap-stat-val">—</div><div class="ap-stat-lbl">Total Users</div></div>
+        <div class="ap-stat-card"><div class="ap-stat-val">—</div><div class="ap-stat-lbl">Active (7d)</div></div>
+        <div class="ap-stat-card"><div class="ap-stat-val">—</div><div class="ap-stat-lbl">Inactive 7d+</div></div>
+        <div class="ap-stat-card"><div class="ap-stat-val">—</div><div class="ap-stat-lbl">Pro Users</div></div>
       </div>
-      <div class="admin-action-card">
-        <div class="admin-action-icon admin-action-icon--red">📡</div>
-        <div class="admin-action-body">
-          <div class="admin-action-label">Send Broadcast</div>
-          <div class="admin-action-desc">Email blast to all subscribers</div>
+
+      <div class="admin-panel-grid">
+        <div class="admin-action-card">
+          <div class="admin-action-icon admin-action-icon--green">+</div>
+          <div class="admin-action-body">
+            <div class="admin-action-label">Add Question</div>
+            <div class="admin-action-desc">Publish a new problem to everyone</div>
+          </div>
+          <button class="btn-submit admin-action-btn" onclick="AdminPanel.close(); setTimeout(openModal, 120)">Open</button>
         </div>
-        <button id="ap-broadcast-btn" class="btn-submit admin-action-btn admin-action-btn--danger" onclick="AdminPanel.sendBroadcast()">Send</button>
-      </div>
-      <div class="admin-action-card">
-        <div class="admin-action-icon" style="background:rgba(248,181,0,0.1);border:1px solid rgba(248,181,0,0.3);color:#f8b500;">💬</div>
-        <div class="admin-action-body">
-          <div class="admin-action-label">View Feedback</div>
-          <div class="admin-action-desc">See all user-submitted feedback</div>
+        <div class="admin-action-card">
+          <div class="admin-action-icon" style="background:rgba(124,106,247,0.1);border:1px solid rgba(124,106,247,0.3);color:#7c6af7;">👥</div>
+          <div class="admin-action-body">
+            <div class="admin-action-label">Manage Users</div>
+            <div class="admin-action-desc">Roles, Pro, AI access, limits &amp; mail</div>
+          </div>
+          <button class="btn-submit admin-action-btn" style="background:rgba(124,106,247,0.1);border:1px solid rgba(124,106,247,0.3);color:#7c6af7;" onclick="AdminPanel.openUserManager()">Open</button>
         </div>
-        <button class="btn-submit admin-action-btn" style="background:rgba(248,181,0,0.1);border:1px solid rgba(248,181,0,0.3);color:#f8b500;" onclick="AdminPanel.close(); setTimeout(() => ViewFeedbackModal.open(), 120)">View</button>
-      </div>
-      <div class="admin-action-card">
-        <div class="admin-action-icon" style="background:rgba(124,106,247,0.1);border:1px solid rgba(124,106,247,0.3);color:#7c6af7;">👥</div>
-        <div class="admin-action-body">
-          <div class="admin-action-label">Manage Users</div>
-          <div class="admin-action-desc">Search users & grant AI access</div>
+        <div class="admin-action-card">
+          <div class="admin-action-icon admin-action-icon--red">📡</div>
+          <div class="admin-action-body">
+            <div class="admin-action-label">Comeback Broadcast</div>
+            <div class="admin-action-desc">Preview, test &amp; win back inactive users</div>
+          </div>
+          <button id="ap-broadcast-btn" class="btn-submit admin-action-btn admin-action-btn--danger" onclick="AdminPanel.openBroadcast()">Compose</button>
         </div>
-        <button class="btn-submit admin-action-btn" style="background:rgba(124,106,247,0.1);border:1px solid rgba(124,106,247,0.3);color:#7c6af7;" onclick="AdminPanel.openUserManager()">Open</button>
+        <div class="admin-action-card">
+          <div class="admin-action-icon" style="background:rgba(248,181,0,0.1);border:1px solid rgba(248,181,0,0.3);color:#f8b500;">💬</div>
+          <div class="admin-action-body">
+            <div class="admin-action-label">View Feedback</div>
+            <div class="admin-action-desc">Read AI-categorized user feedback</div>
+          </div>
+          <button class="btn-submit admin-action-btn" style="background:rgba(248,181,0,0.1);border:1px solid rgba(248,181,0,0.3);color:#f8b500;" onclick="AdminPanel.close(); setTimeout(() => ViewFeedbackModal.open(), 120)">View</button>
+        </div>
       </div>
     </div>
 
-    <!-- User Manager Drawer -->
-    <div id="ap-user-manager" style="display:none;margin-top:20px;">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
-        <button onclick="AdminPanel.closeUserManager()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:18px;padding:2px 6px;border-radius:4px;line-height:1;" title="Back">←</button>
-        <span style="font-size:13px;font-weight:700;color:var(--text);letter-spacing:0.02em;">User Manager</span>
-        <span id="ap-user-total" style="font-size:11px;color:var(--text-muted);margin-left:auto;"></span>
+    <!-- User Manager View -->
+    <div id="ap-user-manager" style="display:none;margin-top:16px;">
+      <div class="ap-subhead">
+        <button class="ap-back-btn" onclick="AdminPanel.closeUserManager()" title="Back">←</button>
+        <span class="ap-subhead-title">User Manager</span>
+        <span id="ap-user-total" style="font-size:11px;color:var(--text-muted);"></span>
+        <label class="ap-notify-label" title="Automatically email the user when promoting, upgrading to Pro, or changing AI access">
+          <input type="checkbox" id="ap-notify-email" checked />
+          Email on change
+        </label>
       </div>
-      <div style="position:relative;margin-bottom:14px;">
-        <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:14px;pointer-events:none;">🔍</span>
-        <input id="ap-user-search" type="text" placeholder="Search by name or email…"
-          style="width:100%;padding:10px 12px 10px 36px;background:var(--surface3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-family:inherit;outline:none;transition:border-color 0.2s;"
-          oninput="AdminPanel.onSearchInput(this.value)"
-          onfocus="this.style.borderColor='var(--accent)'"
-          onblur="this.style.borderColor='var(--border)'"
-        />
+
+      <div class="ap-filter-row">
+        <button class="ap-filter-pill active" data-ap-filter="all">All</button>
+        <button class="ap-filter-pill" data-ap-filter="inactive">Inactive 7d+</button>
+        <button class="ap-filter-pill" data-ap-filter="pro">Pro</button>
+        <button class="ap-filter-pill" data-ap-filter="admins">Admins</button>
+        <button class="ap-filter-pill" data-ap-filter="free">Free</button>
+        <button class="ap-filter-pill" data-ap-filter="ai_paused">AI Paused</button>
+        <button class="ap-filter-pill" data-ap-filter="unsubscribed">Unsubscribed</button>
       </div>
-      <div id="ap-user-list" class="ap-user-list-scroll">
+
+      <div class="ap-search-row">
+        <div class="ap-search-wrap">
+          <span>🔍</span>
+          <input id="ap-user-search" class="ap-search-input" type="text" placeholder="Search by name or email…"
+            oninput="AdminPanel.onSearchInput(this.value)" />
+        </div>
+        <button class="ap-ctrl-btn" onclick="AdminPanel.fetchUsers()" title="Refresh">↻ Refresh</button>
+      </div>
+
+      <div id="ap-user-list" class="ap-user-list-scroll" style="display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;">
         <div style="text-align:center;padding:28px;color:var(--text-muted);font-size:13px;">Loading users…</div>
+      </div>
+    </div>
+
+    <!-- Broadcast Campaign Composer -->
+    <div id="ap-broadcast-view" style="display:none;margin-top:16px;">
+      <div class="ap-subhead">
+        <button class="ap-back-btn" onclick="AdminPanel.showHome()" title="Back">←</button>
+        <span class="ap-subhead-title">Comeback Broadcast Composer</span>
+      </div>
+
+      <div class="ap-audience-grid">
+        <button class="ap-aud-card active" data-ap-aud="inactive">
+          <div class="ap-aud-title">💤 Inactive Users (7d+)</div>
+          <div class="ap-aud-sub">Win-back campaign for dormant learners</div>
+        </button>
+        <button class="ap-aud-card" data-ap-aud="all">
+          <div class="ap-aud-title">🌍 All Subscribed Users</div>
+          <div class="ap-aud-sub">Everyone who hasn't unsubscribed</div>
+        </button>
+        <button class="ap-aud-card" data-ap-aud="subscribed">
+          <div class="ap-aud-title">✨ Pro Users Only</div>
+          <div class="ap-aud-sub">Updates for upgraded members</div>
+        </button>
+        <button class="ap-aud-card" data-ap-aud="admins">
+          <div class="ap-aud-title">🛡 Admins Only</div>
+          <div class="ap-aud-sub">Internal announcement or dry run</div>
+        </button>
+      </div>
+
+      <div id="ap-bc-preview" class="ap-bc-preview">Counting recipients…</div>
+
+      <div class="ap-field">
+        <label for="ap-bc-subject">Custom Subject (optional)</label>
+        <input id="ap-bc-subject" type="text" maxlength="140" placeholder="Default: <Name>, AlgoTracker just got 5× faster — your next problem is waiting ⚡" />
+      </div>
+
+      <div class="ap-field">
+        <label for="ap-bc-note">Personal Note From You (optional)</label>
+        <textarea id="ap-bc-note" rows="3" maxlength="1200" placeholder="Add a short personal message highlighted at the top of the email…"></textarea>
+      </div>
+
+      <div id="ap-bc-status" class="ap-bc-status" style="display:none;"></div>
+
+      <div class="ap-bc-actions">
+        <button id="ap-bc-test-btn" class="btn-cancel" onclick="AdminPanel.sendBroadcast({ testOnly: true })">Send Test to Me</button>
+        <button id="ap-bc-send-btn" class="btn-submit admin-action-btn--danger" onclick="AdminPanel.sendBroadcast({ testOnly: false })">Send Campaign</button>
       </div>
     </div>
 
@@ -758,7 +830,10 @@ html:has(#page-loader){overflow:hidden}
     <div class="up-header">
       <div class="up-avatar" id="up-avatar">?</div>
       <div class="up-email" id="up-email"></div>
-      <div id="up-plan-badge" style="display:none;margin-top:8px;display:none;align-items:center;gap:6px;background:linear-gradient(135deg,rgba(251,191,36,0.15),rgba(245,158,11,0.08));border:1px solid rgba(251,191,36,0.4);border-radius:20px;padding:4px 12px 4px 8px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#fbbf24;letter-spacing:0.04em;">
+      <div id="up-plan-badge" style="display:none;margin-top:8px;align-items:center;gap:6px;background:linear-gradient(135deg,rgba(251,191,36,0.15),rgba(245,158,11,0.08));border:1px solid rgba(251,191,36,0.4);border-radius:20px;padding:4px 12px 4px 8px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#fbbf24;letter-spacing:0.04em;">
+        ✨ PRO
+      </div>
+      <div id="up-status-strip" class="up-status-strip"></div>
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;filter:drop-shadow(0 0 4px rgba(251,191,36,0.6))"><path d="M20 6L9 17l-5-5" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         Premium
       </div>

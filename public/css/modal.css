@@ -360,3 +360,30 @@
 @media (max-width: 600px) {
   .us-logout-btn { top: 20px; right: 16px; }
 }
+
+/* User Profile live plan/AI chips (visible to all users) */
+.up-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.up-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  border: 1px solid var(--border2);
+  background: var(--surface2);
+  color: var(--text-dim);
+}
+
+.up-status-chip--admin { border-color: rgba(var(--hard-rgb), 0.45); background: var(--hard-bg); color: var(--hard-light); }
+.up-status-chip--ai    { border-color: rgba(var(--easy-rgb), 0.4); background: var(--easy-bg); color: var(--easy); }
+.up-status-chip--off   { border-color: rgba(var(--medium-rgb), 0.4); background: var(--medium-bg); color: var(--medium); }
