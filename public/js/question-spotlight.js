@@ -8,6 +8,7 @@ import { groupBySections, lockScroll, unlockScroll, smoothTransition } from './u
 import { showToast } from './toast.js';
 import { toggleCheck, toggleReview } from './progress.js';
 import { applyFilters } from './filters.js';
+import { renderSection } from './render.js';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -45,6 +46,10 @@ function sectionIndexFor(lc) {
 function resetFiltersForJump() {
   const searchEl = document.getElementById('search');
   if (searchEl) searchEl.value = '';
+  document.getElementById('search-clear-btn')?.classList.add('hidden');
+  state.diffFilter = 'all';
+  state.statusFilter = 'all';
+  state.companyFilter = null;
   const diffSelect = document.getElementById('diff-select');
   if (diffSelect) {
     diffSelect.value = 'all';
@@ -65,10 +70,7 @@ function resetFiltersForJump() {
 
 function ensureSectionRendered(si) {
   if (si < 0) return;
-  const tbody = document.getElementById(`tbody-${si}`);
-  if (tbody && tbody.dataset.loaded === 'false') {
-    document.dispatchEvent(new CustomEvent('force-render-section', { detail: si }));
-  }
+  renderSection(si, true);
 }
 
 export const QuestionSpotlight = {
@@ -372,21 +374,42 @@ export const QuestionSpotlight = {
 
     resetFiltersForJump();
     smoothTransition(() => {
-      applyFilters();
+      // Collapse other sections so layout height is predictable and matches toggleSection behavior
+      document.querySelectorAll('.section').forEach((s) => s.classList.add('collapsed'));
       const secEl = document.getElementById(`sec-${si}`);
       if (!secEl) return;
       secEl.classList.remove('collapsed');
-      ensureSectionRendered(si);
 
-      requestAnimationFrame(() => {
+      // Synchronously render real rows (never skeleton rows) before measuring/scrolling
+      ensureSectionRendered(si);
+      applyFilters({ preserveOpen: true });
+
+      const scrollToTarget = () => {
         const tr = document.getElementById(`row-${lc}`);
         if (!tr) return;
-        tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        tr.style.transition = 'background-color 0.35s ease';
+        const targetY = Math.max(
+          0,
+          tr.getBoundingClientRect().top + window.scrollY - Math.min(window.innerHeight * 0.35, 280)
+        );
+        if (window.__lenis) {
+          window.__lenis.resize?.();
+          window.__lenis.scrollTo(targetY, { duration: 0.35 });
+        } else {
+          window.scrollTo({ top: targetY, behavior: 'smooth' });
+        }
+        tr.style.transition = 'background-color 0.35s ease, box-shadow 0.35s ease';
         tr.style.backgroundColor = 'rgba(124,106,247,0.22)';
-        setTimeout(() => { tr.style.backgroundColor = ''; }, 3200);
-        if (afterJump) setTimeout(afterJump, 280);
-      });
+        tr.style.boxShadow = 'inset 3px 0 0 var(--accent)';
+        setTimeout(() => {
+          tr.style.backgroundColor = '';
+          tr.style.boxShadow = '';
+        }, 3500);
+        if (afterJump) setTimeout(afterJump, 380);
+      };
+
+      // Wait for the 0.38s CSS grid expand/collapse transition before measuring final Y
+      const settleMs = window.__perfTier === 'lite' ? 30 : 420;
+      setTimeout(scrollToTarget, settleMs);
     });
   },
 
