@@ -713,6 +713,18 @@ html:has(#page-loader){overflow:hidden}
       <div class="ap-subhead">
         <button class="ap-back-btn" onclick="AdminPanel.showHome()" title="Back">←</button>
         <span class="ap-subhead-title">Comeback Broadcast Composer</span>
+        <button id="ap-sync-btn" class="ap-ctrl-btn" style="margin-left:auto;" onclick="AdminPanel.syncResendContacts(this)" title="Compute live General, Inactive 7d+ & Pro segments from DB and sync to Resend">↻ Sync Resend</button>
+      </div>
+
+      <div class="ap-mode-row">
+        <button class="ap-mode-btn active" data-ap-mode="marketing" type="button">
+          <span class="ap-mode-title">📣 Marketing Broadcast</span>
+          <span class="ap-mode-sub">Unlimited • 0 daily quota • auto-syncs all segments</span>
+        </button>
+        <button class="ap-mode-btn" data-ap-mode="transactional" type="button">
+          <span class="ap-mode-title">🎯 Personalized Direct</span>
+          <span class="ap-mode-sub">Solved count &amp; /?q= link • 100/day free cap</span>
+        </button>
       </div>
 
       <div class="ap-audience-grid">
@@ -738,7 +750,7 @@ html:has(#page-loader){overflow:hidden}
 
       <div class="ap-field">
         <label for="ap-bc-subject">Custom Subject (optional)</label>
-        <input id="ap-bc-subject" type="text" maxlength="140" placeholder="Default: <Name>, AlgoTracker just got 5× faster — your next problem is waiting ⚡" />
+        <input id="ap-bc-subject" type="text" maxlength="140" placeholder="Default: <Name>, AlgoTracker just got 5× faster — come back for 1 quick problem ⚡" />
       </div>
 
       <div class="ap-field">
@@ -750,7 +762,8 @@ html:has(#page-loader){overflow:hidden}
 
       <div class="ap-bc-actions">
         <button id="ap-bc-test-btn" class="btn-cancel" onclick="AdminPanel.sendBroadcast({ testOnly: true })">Send Test to Me</button>
-        <button id="ap-bc-send-btn" class="btn-submit admin-action-btn--danger" onclick="AdminPanel.sendBroadcast({ testOnly: false })">Send Campaign</button>
+        <button id="ap-bc-draft-btn" class="btn-cancel" onclick="AdminPanel.sendBroadcast({ draftOnly: true })">Sync &amp; Save Draft</button>
+        <button id="ap-bc-send-btn" class="btn-submit admin-action-btn--danger" onclick="AdminPanel.sendBroadcast({ testOnly: false })">Sync &amp; Send Campaign</button>
       </div>
     </div>
 

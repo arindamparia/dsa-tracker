@@ -394,6 +394,65 @@ export function buildComebackEmail({
   };
 }
 
+// ── 5. Resend Marketing Broadcast Template (0 transactional quota) ────────
+export function buildMarketingComebackTemplate({ customSubject, customNote, siteUrl }) {
+  const safeSiteUrl = siteUrl || "https://algotracker.xyz";
+  const subject =
+    (customSubject || "").trim() ||
+    "{{{FIRST_NAME|Hey}}}, AlgoTracker just got 5× faster — come back for 1 quick problem ⚡";
+
+  const noteHtml = (customNote || "").trim()
+    ? `<div style="margin:0 0 20px;padding:14px 16px;background:rgba(124,106,247,0.10);border-left:3px solid #7c6af7;border-radius:0 10px 10px 0;font-size:13.5px;color:#e0ddff;line-height:1.6;">${escapeHtml(customNote.trim()).replace(/\n/g, "<br>")}</div>`
+    : "";
+
+  const bodyHtml = `
+    <p style="margin:0 0 18px;font-size:14.5px;color:#b4b4cc;line-height:1.65;">
+      Hey <strong style="color:#f4f4fa;">{{{FIRST_NAME|there}}}</strong> — we've missed seeing you on the grind! We just shipped our biggest speed &amp; experience upgrade yet so your daily prep feels instant.
+    </p>
+    ${noteHtml}
+    <p style="margin:0 0 8px;font-size:10px;font-family:monospace;text-transform:uppercase;letter-spacing:1.6px;color:#7c7c9a;">What's New</p>
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:#161624;border:1px solid #26263a;border-radius:12px;padding:8px 18px;margin-bottom:22px;">
+      ${featureRow("⚡", "5× Faster Everywhere", "We completely rebuilt our backend for speed. Pages, progress sync, and study tools now load almost instantly.")}
+      ${featureRow("🔗", "Shareable Problem Spotlight Links", "Click Share on any problem to send a direct link (/?q=1) that opens a clean quick-action card right after login.")}
+      ${featureRow("👻", "Ghost Replay & Snowy Chat", "Stuck on a Hard problem? Watch the optimal code typed out live with intuition, dry run, and live Q&A.")}
+      ${featureRow("💬", "Socratic Mock Interviews", "Practice explaining your approach out loud — Snowy probes your logic like a real interviewer.")}
+    </table>
+    <div style="text-align:center;padding:8px 0 4px;">
+      ${ctaButton(safeSiteUrl, "Back to My Dashboard →", "#7c6af7", "#ffffff")}
+      <p style="margin:14px 0 0;font-size:12px;color:#7c7c9a;">Even 1 problem today keeps the streak alive. Reply anytime if you want a feature or hit a bug — we actually read every email.</p>
+    </div>`;
+
+  const text = [
+    `Hey {{{FIRST_NAME|there}}},`,
+    ``,
+    `We've missed seeing you on the grind! AlgoTracker just shipped a huge speed & feature upgrade:`,
+    (customNote || "").trim() ? `\n${customNote.trim()}\n` : "",
+    `- 5× Faster page loads and instant progress sync`,
+    `- Shareable Problem Links (/?q=<number>) with a quick-action Spotlight card`,
+    `- Ghost Replay Engine for Hard problems + live Snowy Q&A`,
+    `- Socratic Mock Interviews`,
+    ``,
+    `Open AlgoTracker: ${safeSiteUrl}`,
+    `— AlgoTracker`,
+    ``,
+    `Unsubscribe: {{{RESEND_UNSUBSCRIBE_URL}}}`,
+  ]
+    .filter((line) => line !== undefined)
+    .join("\n");
+
+  const html = wrapEmail({
+    title: subject.replace(/\{\{\{FIRST_NAME\|([^}]*)\}\}\}/g, "$1"),
+    preheader: "We rebuilt AlgoTracker to feel instant — even 1 problem today keeps your streak alive.",
+    accent: "linear-gradient(90deg,#7c6af7,#06d6a0)",
+    badge: "We Upgraded Everything",
+    heading: `AlgoTracker Just Got <span style="color:#06d6a0;">5&times; Faster</span> &#9889;`,
+    bodyHtml,
+    footerHtml: `You're receiving this because you have an AlgoTracker account. &middot; <a href="{{{RESEND_UNSUBSCRIBE_URL}}}" style="color:#818cf8;text-decoration:none;">Unsubscribe</a> &middot; <a href="${escapeHtml(safeSiteUrl)}" style="color:#818cf8;text-decoration:none;">Dashboard</a>`,
+  });
+
+  return { subject, html, text };
+}
+
 export async function sendAdminActionEmail(env, payload) {
   try {
     return await sendResend(env, payload);

@@ -16,6 +16,7 @@ const EXCLUDED = new Set([
   "/api/night-reminder",
   "/api/broadcast",
   "/api/trigger-broadcast",
+  "/api/sync-resend-contacts",
   "/api/clerk-config",
 ]);
 

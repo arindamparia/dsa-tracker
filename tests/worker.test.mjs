@@ -6,9 +6,11 @@ import { escapeHtml, timingSafeEqualStr } from "../src/lib/http.mjs";
 import {
   buildAiAccessEmail,
   buildComebackEmail,
+  buildMarketingComebackTemplate,
   buildRoleChangeEmail,
   buildSubscriptionEmail,
 } from "../src/lib/admin-emails.mjs";
+import { computeSegmentDiff } from "../src/lib/resend-contacts.mjs";
 
 const makeEnv = (overrides = {}) => ({
   URL: "https://algotracker.xyz",
@@ -196,4 +198,60 @@ test("admin emails: role, subscription, ai access, and comeback templates escape
   assert.ok(!/cloudflare|hyperdrive|workers/i.test(comeback.html), "must not leak infra details");
   assert.ok(!/cloudflare|hyperdrive|workers/i.test(comeback.text), "must not leak infra details");
   assert.ok(comeback.headers["List-Unsubscribe"].includes("unsubscribe?email="));
+});
+
+test("resend sync: computeSegmentDiff computes minimal adds/removes across all 3 segments", () => {
+  const dbUsers = [
+    { email: "new@example.com", name: "New User", is_subscribed: true, broadcast_unsubscribed: false, is_inactive_7d: true },
+    { email: "Active@example.com", name: "Active Person", is_subscribed: false, broadcast_unsubscribed: false, is_inactive_7d: false },
+    { email: "unsub@example.com", name: "Bye", is_subscribed: false, broadcast_unsubscribed: true, is_inactive_7d: true },
+  ];
+  const resendState = {
+    contacts: [
+      { email: "active@example.com", first_name: "Active", last_name: "Person", unsubscribed: false },
+      { email: "unsub@example.com", first_name: "", last_name: "", unsubscribed: false },
+    ],
+    segments: {
+      general: [{ email: "active@example.com" }, { email: "unsub@example.com" }],
+      inactive_7d: [{ email: "active@example.com" }, { email: "unsub@example.com" }],
+      pro: [{ email: "active@example.com" }],
+    },
+  };
+
+  const diff = computeSegmentDiff(dbUsers, resendState);
+  assert.deepEqual(diff.totals, { users: 3, general: 3, inactive_7d: 2, pro: 1, unsubscribed: 1 });
+  assert.deepEqual(diff.toCreate, [{ email: "new@example.com", first_name: "New", last_name: "User", unsubscribed: false }]);
+  assert.deepEqual(diff.toUpdate, [{ email: "unsub@example.com", patch: { unsubscribed: true, first_name: "Bye" } }]);
+  assert.deepEqual(diff.segments.general, { toAdd: ["new@example.com"], toRemove: [] });
+  assert.deepEqual(diff.segments.inactive_7d, { toAdd: ["new@example.com"], toRemove: ["active@example.com"] });
+  assert.deepEqual(diff.segments.pro, { toAdd: ["new@example.com"], toRemove: ["active@example.com"] });
+});
+
+test("marketing template uses Resend merge tags and leaks no infra details", () => {
+  const tpl = buildMarketingComebackTemplate({
+    customNote: "Big update <script>bad</script>",
+    siteUrl: "https://algotracker.xyz",
+  });
+  assert.ok(tpl.html.includes("{{{FIRST_NAME|there}}}"));
+  assert.ok(tpl.html.includes("{{{RESEND_UNSUBSCRIBE_URL}}}"));
+  assert.ok(tpl.text.includes("{{{RESEND_UNSUBSCRIBE_URL}}}"));
+  assert.ok(!tpl.html.includes("<script>bad</script>"));
+  assert.ok(!/cloudflare|hyperdrive|workers/i.test(tpl.html));
+  assert.ok(!/cloudflare|hyperdrive|workers/i.test(tpl.text));
+});
+
+test("worker: sync-resend-contacts rejects GET (405) and unauthenticated POST (401)", async () => {
+  const getRes = await worker.fetch(
+    new Request("https://algotracker.xyz/api/sync-resend-contacts"),
+    makeEnv(),
+    makeCtx()
+  );
+  assert.equal(getRes.status, 405);
+
+  const postRes = await worker.fetch(
+    new Request("https://algotracker.xyz/api/sync-resend-contacts", { method: "POST" }),
+    makeEnv(),
+    makeCtx()
+  );
+  assert.equal(postRes.status, 401);
 });

@@ -1,8 +1,21 @@
 import { Resend } from "resend";
 import { getAuthInfo, unauthorized } from "../lib/clerk-auth.mjs";
 import { createDb } from "../lib/db.mjs";
-import { buildComebackEmail } from "../lib/admin-emails.mjs";
+import { buildComebackEmail, buildMarketingComebackTemplate } from "../lib/admin-emails.mjs";
+import {
+  RESEND_SEGMENTS,
+  sendMarketingBroadcast,
+  syncAllSegmentsWithResend,
+} from "../lib/resend-contacts.mjs";
 import { jsonResponse, textResponse, timingSafeEqualStr } from "../lib/http.mjs";
+
+const ADMIN_EMAIL = "arindamparia321@gmail.com";
+
+const AUDIENCE_TO_SEGMENT = {
+  inactive: RESEND_SEGMENTS.INACTIVE_7D,
+  all: RESEND_SEGMENTS.GENERAL,
+  subscribed: RESEND_SEGMENTS.PRO,
+};
 
 function verifyBroadcastSecret(url, env) {
   const secret = env.REMINDER_SECRET;
@@ -13,6 +26,7 @@ function verifyBroadcastSecret(url, env) {
 export async function runBroadcast(env, options = {}) {
   const {
     audience = "all",
+    mode = "transactional",
     customSubject = "",
     customNote = "",
     testEmail = null,
@@ -54,10 +68,73 @@ export async function runBroadcast(env, options = {}) {
         `;
 
     if (previewOnly) {
-      return { ok: true, count: users.length, audience: validAudience };
+      return {
+        ok: true,
+        count: users.length,
+        audience: validAudience,
+        marketing_supported: Boolean(AUDIENCE_TO_SEGMENT[validAudience]),
+      };
     }
     if (!users.length) {
-      return { ok: true, count: 0, sent: 0, total: 0, audience: validAudience };
+      return { ok: true, count: 0, sent: 0, total: 0, audience: validAudience, mode };
+    }
+
+    // ── Marketing Broadcast mode (0 transactional quota, live just-in-time segment sync) ──
+    if (!testEmail && (mode === "marketing" || mode === "marketing_draft")) {
+      const segmentId = AUDIENCE_TO_SEGMENT[validAudience];
+      if (!segmentId) {
+        return {
+          ok: false,
+          error: "Admins audience doesn't have a Marketing segment — switch to Personalized Direct.",
+        };
+      }
+
+      const sync = await syncAllSegmentsWithResend(env, sql);
+      if (!sync.ok) {
+        return {
+          ok: false,
+          error: sync.error || "Could not sync Resend segments before broadcast",
+          sync,
+        };
+      }
+
+      const tpl = buildMarketingComebackTemplate({ customSubject, customNote, siteUrl });
+      const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+      const bc = await sendMarketingBroadcast(env, {
+        segmentId,
+        fromEmail,
+        name: `AlgoTracker ${validAudience} (${stamp} UTC)`,
+        subject: tpl.subject,
+        html: tpl.html,
+        text: tpl.text,
+        send: mode === "marketing",
+      });
+
+      if (!bc.ok) {
+        return { ok: false, error: bc.error, broadcast_id: bc.id, broadcast_url: bc.url, sync };
+      }
+
+      return {
+        ok: true,
+        mode,
+        audience: validAudience,
+        total: users.length,
+        sent: bc.sent ? users.length : 0,
+        broadcast_id: bc.id,
+        broadcast_url: bc.url,
+        status: bc.status,
+        sync,
+      };
+    }
+
+    // ── Personalized Transactional mode (batch.send, counts toward daily cap) ──
+    let sync = null;
+    if (!testEmail) {
+      try {
+        sync = await syncAllSegmentsWithResend(env, sql);
+      } catch (syncErr) {
+        console.warn(JSON.stringify({ level: "warn", message: "pre-broadcast sync failed", error: syncErr.message }));
+      }
     }
 
     const userEmails = users.map((u) => u.email);
@@ -132,13 +209,22 @@ export async function runBroadcast(env, options = {}) {
       JSON.stringify({
         level: "info",
         message: "broadcast complete",
+        mode: testEmail ? "test" : "transactional",
         audience: testEmail ? "test" : validAudience,
         sent,
         failed,
         total: users.length,
       })
     );
-    return { ok: true, sent, failed, total: users.length, audience: testEmail ? "test" : validAudience };
+    return {
+      ok: true,
+      mode: testEmail ? "test" : "transactional",
+      sent,
+      failed,
+      total: users.length,
+      audience: testEmail ? "test" : validAudience,
+      sync,
+    };
   } finally {
     await sql.end({ timeout: 2 }).catch(() => {});
   }
@@ -148,8 +234,9 @@ export async function handleBroadcast(request, url, env) {
   if (!verifyBroadcastSecret(url, env)) return textResponse("Unauthorized", 401);
   try {
     const audience = url.searchParams.get("audience") || "all";
+    const mode = url.searchParams.get("mode") || "transactional";
     const previewOnly = url.searchParams.get("preview") === "1";
-    return jsonResponse(await runBroadcast(env, { audience, previewOnly }), 200);
+    return jsonResponse(await runBroadcast(env, { audience, mode, previewOnly }), 200);
   } catch (err) {
     return jsonResponse({ ok: false, error: err.message }, 500);
   }
@@ -169,9 +256,11 @@ export async function handleTriggerBroadcast(request, env, ctx, headers) {
 
   const sql = createDb(env, ctx);
   try {
-    const [row] = await sql`SELECT role FROM users WHERE email = ${userEmail}`;
-    if (!row || row.role !== "ADMIN") {
-      return jsonResponse({ ok: false, error: "Forbidden: admin only" }, 403, headers);
+    if (userEmail !== ADMIN_EMAIL) {
+      const [row] = await sql`SELECT role FROM users WHERE email = ${userEmail}`;
+      if (!row || row.role !== "ADMIN") {
+        return jsonResponse({ ok: false, error: "Forbidden: admin only" }, 403, headers);
+      }
     }
 
     if (request.method === "GET") {
@@ -187,17 +276,51 @@ export async function handleTriggerBroadcast(request, env, ctx, headers) {
     } catch {}
 
     const audience = body.audience || "all";
+    const mode = ["marketing", "marketing_draft", "transactional"].includes(body.mode)
+      ? body.mode
+      : "transactional";
     const customSubject = typeof body.custom_subject === "string" ? body.custom_subject.slice(0, 140) : "";
     const customNote = typeof body.custom_note === "string" ? body.custom_note.slice(0, 1200) : "";
     const testOnly = body.test_only === true;
 
     const result = await runBroadcast(env, {
       audience,
+      mode,
       customSubject,
       customNote,
       testEmail: testOnly ? userEmail : null,
     });
-    return jsonResponse(result, 200, headers);
+    return jsonResponse(result, result.ok ? 200 : 502, headers);
+  } catch (err) {
+    return jsonResponse({ ok: false, error: err.message }, 500, headers);
+  } finally {
+    sql.__closeAfter();
+  }
+}
+
+export async function handleSyncResendContacts(request, env, ctx, headers) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed" }, 405, headers);
+  }
+
+  let userEmail;
+  try {
+    ({ email: userEmail } = await getAuthInfo(request, env));
+  } catch (err) {
+    return unauthorized(err.message, headers);
+  }
+
+  const sql = createDb(env, ctx);
+  try {
+    if (userEmail !== ADMIN_EMAIL) {
+      const [row] = await sql`SELECT role FROM users WHERE email = ${userEmail}`;
+      if (!row || row.role !== "ADMIN") {
+        return jsonResponse({ ok: false, error: "Forbidden: admin only" }, 403, headers);
+      }
+    }
+
+    const result = await syncAllSegmentsWithResend(env, sql);
+    return jsonResponse(result, result.ok ? 200 : 502, headers);
   } catch (err) {
     return jsonResponse({ ok: false, error: err.message }, 500, headers);
   } finally {

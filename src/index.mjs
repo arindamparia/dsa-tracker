@@ -37,7 +37,7 @@ import {
   processGhostJob,
 } from "./routes/ghost.mjs";
 import { handleCpProxy } from "./routes/cp-proxy.mjs";
-import { handleBroadcast, handleTriggerBroadcast } from "./routes/emails.mjs";
+import { handleBroadcast, handleSyncResendContacts, handleTriggerBroadcast } from "./routes/emails.mjs";
 
 const PREFIX = "/api/";
 
@@ -106,6 +106,8 @@ export default {
           return await handleBroadcast(request, url, env);
         case "trigger-broadcast":
           return await handleTriggerBroadcast(request, env, ctx, headers);
+        case "sync-resend-contacts":
+          return await handleSyncResendContacts(request, env, ctx, headers);
         default:
           return jsonResponse({ ok: false, error: "Not found" }, 404, headers);
       }

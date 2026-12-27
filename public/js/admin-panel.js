@@ -33,6 +33,7 @@ export const AdminPanel = {
   _callerEmail: '',
   _ownerEmail: '',
   _audience: 'inactive',
+  _mode: 'marketing',
   _cssLoaded: false,
   _delegated: false,
 
@@ -63,6 +64,11 @@ export const AdminPanel = {
       const audBtn = e.target.closest('[data-ap-aud]');
       if (audBtn) {
         this.setAudience(audBtn.dataset.apAud);
+        return;
+      }
+      const modeBtn = e.target.closest('[data-ap-mode]');
+      if (modeBtn) {
+        this.setMode(modeBtn.dataset.apMode);
         return;
       }
       const actBtn = e.target.closest('[data-ap-action]');
@@ -145,6 +151,7 @@ export const AdminPanel = {
     if (bc) bc.style.display = 'block';
     const status = document.getElementById('ap-bc-status');
     if (status) { status.style.display = 'none'; status.textContent = ''; }
+    this.setMode(this._mode || 'marketing');
     this.setAudience(this._audience || 'inactive');
   },
 
@@ -368,6 +375,73 @@ export const AdminPanel = {
   },
 
   // ── Broadcast Campaign Composer ─────────────────────────────────
+  setMode(mode) {
+    this._mode = mode === 'transactional' ? 'transactional' : 'marketing';
+    document.querySelectorAll('[data-ap-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.apMode === this._mode);
+    });
+    const draftBtn = document.getElementById('ap-bc-draft-btn');
+    const sendBtn = document.getElementById('ap-bc-send-btn');
+    if (draftBtn) draftBtn.style.display = this._mode === 'marketing' ? '' : 'none';
+    if (sendBtn) {
+      sendBtn.textContent = this._mode === 'marketing' ? 'Sync & Send Campaign' : 'Sync & Send Direct';
+    }
+    this._renderBroadcastPreview();
+  },
+
+  _renderBroadcastPreview() {
+    const preview = document.getElementById('ap-bc-preview');
+    if (!preview || typeof this._recipientCount !== 'number') return;
+    const labels = {
+      all: 'subscribed users',
+      inactive: 'inactive users (7d+)',
+      subscribed: 'Pro users',
+      admins: 'admins',
+    };
+    const isMarketing = this._mode === 'marketing';
+    if (isMarketing && this._audience === 'admins') {
+      preview.innerHTML = `Will target <strong>${this._recipientCount}</strong> admins. Admins doesn't have a Marketing segment — switch to <strong>Personalized Direct</strong> above.`;
+      return;
+    }
+    const modeNote = isMarketing
+      ? '<br><span style="color:var(--easy);">✓ Live-syncs <strong>General</strong>, <strong>Inactive 7d+</strong>, <strong>Pro Users</strong> &amp; unsubscribes from DB right before sending. Uses <strong>0 transactional quota</strong>.</span>'
+      : '<br><span style="color:var(--medium);">Personalized with each user\'s solved count &amp; direct <code>/?q=</code> link via <code>batch.send()</code> (counts toward 100/day free cap). Also syncs segments before send.</span>';
+    preview.innerHTML = `Will email <strong>${this._recipientCount}</strong> ${labels[this._audience] || 'users'} (excludes unsubscribed).${modeNote}`;
+  },
+
+  async syncResendContacts(btn) {
+    const status = document.getElementById('ap-bc-status');
+    if (btn) { btn.disabled = true; btn.textContent = 'Syncing…'; }
+    if (status) {
+      status.className = 'ap-bc-status';
+      status.style.display = 'block';
+      status.textContent = 'Computing live segments (General, Inactive 7d+, Pro Users) from DB & syncing to Resend…';
+    }
+    try {
+      const res = await fetch('/api/sync-resend-contacts', { method: 'POST' });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Sync failed');
+      const t = data.totals || {};
+      const c = data.changes || {};
+      const addedTotal = (c.added?.general || 0) + (c.added?.inactive_7d || 0) + (c.added?.pro || 0);
+      const removedTotal = (c.removed?.general || 0) + (c.removed?.inactive_7d || 0) + (c.removed?.pro || 0);
+      const msg = `✓ Synced with Resend: ${t.general ?? 0} General · ${t.inactive_7d ?? 0} Inactive 7d+ · ${t.pro ?? 0} Pro · ${t.unsubscribed ?? 0} Unsub (+${c.contacts_created ?? 0} created, ${addedTotal} added, ${removedTotal} removed${data.failed ? `, ${data.failed} failed` : ''})`;
+      if (status) {
+        status.className = 'ap-bc-status ok';
+        status.textContent = msg;
+      }
+      showToast('Resend segments synced ✓', 'success');
+    } catch (err) {
+      if (status) {
+        status.className = 'ap-bc-status err';
+        status.textContent = `⚠ ${err.message}`;
+      }
+      showToast(`Sync failed: ${err.message}`, 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '↻ Sync Resend'; }
+    }
+  },
+
   async setAudience(audience) {
     this._audience = audience;
     document.querySelectorAll('[data-ap-aud]').forEach((btn) => {
@@ -380,41 +454,43 @@ export const AdminPanel = {
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Count failed');
       this._recipientCount = data.count ?? 0;
-      const labels = {
-        all: 'subscribed users',
-        inactive: 'inactive users (7d+)',
-        subscribed: 'Pro users',
-        admins: 'admins',
-      };
-      if (preview) {
-        const quotaNote = this._recipientCount > 20
-          ? '<br><span style="color:var(--medium);">💡 Tip: For big blasts, use your <strong>Resend Marketing Broadcasts</strong> (unlimited, 0 transactional quota used). Transactional sends use <code>batch.send()</code> (100/day free cap).</span>'
-          : '';
-        preview.innerHTML = `Will email <strong>${this._recipientCount}</strong> ${labels[audience] || 'users'} (excludes unsubscribed). Personalized with each user's solved count &amp; a direct <code>/?q=</code> problem link.${quotaNote}`;
-      }
+      this._renderBroadcastPreview();
     } catch (err) {
       if (preview) preview.textContent = `Could not count recipients: ${err.message}`;
     }
   },
 
-  async sendBroadcast({ testOnly = false } = {}) {
+  async sendBroadcast({ testOnly = false, draftOnly = false } = {}) {
     const status = document.getElementById('ap-bc-status');
     const sendBtn = document.getElementById('ap-bc-send-btn');
+    const draftBtn = document.getElementById('ap-bc-draft-btn');
     const testBtn = document.getElementById('ap-bc-test-btn');
     const customSubject = (document.getElementById('ap-bc-subject')?.value || '').trim();
     const customNote = (document.getElementById('ap-bc-note')?.value || '').trim();
+    const mode = draftOnly ? 'marketing_draft' : (testOnly ? 'transactional' : (this._mode || 'marketing'));
 
-    if (!testOnly) {
+    if (mode.startsWith('marketing') && this._audience === 'admins') {
+      showToast('Switch to Personalized Direct to email Admins.', 'error');
+      return;
+    }
+
+    if (!testOnly && !draftOnly) {
       const countText = typeof this._recipientCount === 'number' ? this._recipientCount : '?';
-      if (!confirm(`Send comeback campaign to ${countText} recipient(s) in "${this._audience}"?`)) return;
+      const kind = mode === 'marketing' ? 'Marketing Broadcast' : 'Direct Batch Email';
+      if (!confirm(`Sync all Resend segments from DB and send ${kind} to ${countText} recipient(s) in "${this._audience}"?`)) return;
     }
 
     if (sendBtn) sendBtn.disabled = true;
+    if (draftBtn) draftBtn.disabled = true;
     if (testBtn) testBtn.disabled = true;
     if (status) {
       status.className = 'ap-bc-status';
       status.style.display = 'block';
-      status.textContent = testOnly ? 'Sending test email to your inbox…' : 'Sending campaign in batches (this may take a few seconds)…';
+      status.textContent = testOnly
+        ? 'Sending test email to your inbox…'
+        : draftOnly
+          ? 'Syncing live segments & creating draft in Resend…'
+          : 'Syncing live segments & sending campaign…';
     }
 
     try {
@@ -423,6 +499,7 @@ export const AdminPanel = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           audience: this._audience,
+          mode,
           custom_subject: customSubject,
           custom_note: customNote,
           test_only: testOnly,
@@ -431,14 +508,29 @@ export const AdminPanel = {
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Broadcast failed');
 
-      const msg = testOnly
-        ? `✓ Test email sent (${data.sent}/${data.total}) — check your inbox!`
-        : `✓ Campaign complete: ${data.sent}/${data.total} sent${data.failed ? `, ${data.failed} failed` : ''}.`;
-      if (status) {
-        status.className = 'ap-bc-status ok';
-        status.textContent = msg;
+      if (draftOnly && data.broadcast_url) {
+        if (status) {
+          status.className = 'ap-bc-status ok';
+          status.innerHTML = `✓ Segments synced &amp; draft saved (${data.total ?? 0} recipients) — <a href="${esc(data.broadcast_url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;font-weight:700;">Open in Resend →</a>`;
+        }
+        showToast('Draft created in Resend ✓', 'success');
+      } else if (mode === 'marketing' && data.broadcast_url) {
+        const msg = `✓ Segments synced & Marketing Broadcast sent (${data.total ?? 0} recipients)`;
+        if (status) {
+          status.className = 'ap-bc-status ok';
+          status.innerHTML = `${esc(msg)} — <a href="${esc(data.broadcast_url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;font-weight:700;">View stats →</a>`;
+        }
+        showToast(msg, 'success');
+      } else {
+        const msg = testOnly
+          ? `✓ Test email sent (${data.sent}/${data.total}) — check your inbox!`
+          : `✓ Campaign complete: ${data.sent}/${data.total} sent${data.failed ? `, ${data.failed} failed` : ''}.`;
+        if (status) {
+          status.className = 'ap-bc-status ok';
+          status.textContent = msg;
+        }
+        showToast(msg, 'success');
       }
-      showToast(msg, 'success');
     } catch (err) {
       if (status) {
         status.className = 'ap-bc-status err';
@@ -447,6 +539,7 @@ export const AdminPanel = {
       showToast(err.message || 'Broadcast failed', 'error');
     } finally {
       if (sendBtn) sendBtn.disabled = false;
+      if (draftBtn) draftBtn.disabled = false;
       if (testBtn) testBtn.disabled = false;
     }
   },

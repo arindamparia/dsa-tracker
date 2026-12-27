@@ -326,6 +326,47 @@
 }
 
 /* Broadcast composer */
+.ap-mode-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ap-mode-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ap-mode-btn:hover {
+  border-color: var(--border2);
+}
+
+.ap-mode-btn.active {
+  border-color: var(--easy);
+  background: var(--easy-bg);
+}
+
+.ap-mode-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ap-mode-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
 .ap-audience-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -431,6 +472,7 @@
 
 @media (max-width: 640px) {
   .ap-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ap-mode-row { grid-template-columns: 1fr; }
   .ap-audience-grid { grid-template-columns: 1fr; }
   .ap-mail-btn { margin-left: 0; }
 }
