@@ -105,23 +105,27 @@ export async function runBroadcast(env, options = {}) {
       return { from: `AlgoTracker <${fromEmail}>`, ...mail };
     };
 
-    const BATCH_SIZE = 2;
-    const BATCH_DELAY_MS = 1500;
-    const allResults = [];
-    for (let i = 0; i < users.length; i += BATCH_SIZE) {
-      const batch = users.slice(i, i + BATCH_SIZE);
-      if (i > 0) await new Promise((res) => setTimeout(res, BATCH_DELAY_MS));
-      const batchResults = await Promise.allSettled(
-        batch.map((user) => resend.emails.send(buildPayload(user)))
-      );
-      batchResults.forEach((r, j) => allResults.push({ r, user: batch[j] }));
-    }
-
+    // Resend batch API sends up to 100 transactional emails in a single HTTP request.
+    const BATCH_LIMIT = 100;
     let sent = 0;
     let failed = 0;
-    for (const { r } of allResults) {
-      if (r.status === "fulfilled" && !r.value?.error) sent++;
-      else failed++;
+    const payloads = users.map(buildPayload);
+
+    for (let i = 0; i < payloads.length; i += BATCH_LIMIT) {
+      const chunk = payloads.slice(i, i + BATCH_LIMIT);
+      if (chunk.length === 1) {
+        const res = await resend.emails.send(chunk[0]);
+        if (res?.error) failed++;
+        else sent++;
+      } else {
+        const res = await resend.batch.send(chunk);
+        if (res?.error) {
+          failed += chunk.length;
+          console.error(JSON.stringify({ level: "error", message: "resend batch send error", error: res.error.message || res.error }));
+        } else {
+          sent += Array.isArray(res?.data?.data) ? res.data.data.length : chunk.length;
+        }
+      }
     }
 
     console.log(

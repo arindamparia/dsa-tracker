@@ -10,6 +10,7 @@ import {
   buildSubscriptionEmail,
   sendAdminActionEmail,
 } from "../lib/admin-emails.mjs";
+import { syncContactToResend, syncUnsubscribeToResend } from "../lib/resend-contacts.mjs";
 import { escapeHtml, htmlResponse, jsonResponse, textResponse } from "../lib/http.mjs";
 
 const ADMIN_EMAIL = "arindamparia321@gmail.com";
@@ -336,6 +337,17 @@ export async function handleAdminUsers(request, url, env, ctx, headers) {
           await invalidateAccessCache(env, safeEmail);
         }
 
+        // Automatically keep Resend Marketing segments in sync when Pro / Admin changes
+        if (updated && (action === "set_subscribed" || (action === "set_role" && value === "ADMIN"))) {
+          const syncPromise = syncContactToResend(env, {
+            email: updated.email,
+            name: updated.name,
+            isSubscribed: !!updated.is_subscribed,
+          });
+          if (ctx?.waitUntil) ctx.waitUntil(syncPromise);
+          else await syncPromise;
+        }
+
         let emailQueued = false;
         if (emailPayload) {
           emailQueued = true;
@@ -629,6 +641,8 @@ export async function handleUnsubscribe(request, url, env, ctx) {
     }
 
     await sql`UPDATE users SET broadcast_unsubscribed = TRUE WHERE email = ${email}`;
+    if (ctx?.waitUntil) ctx.waitUntil(syncUnsubscribeToResend(env, email));
+    else await syncUnsubscribeToResend(env, email);
     console.log(JSON.stringify({ level: "info", message: "unsubscribe", method: request.method }));
 
     return isPost ? textResponse("OK", 200) : htmlResponse(successHtml, 200);

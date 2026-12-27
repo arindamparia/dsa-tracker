@@ -1,5 +1,6 @@
 import { getAuthEmail, getAuthInfo, unauthorized } from "../lib/clerk-auth.mjs";
 import { createDb, withSchema } from "../lib/db.mjs";
+import { syncContactToResend } from "../lib/resend-contacts.mjs";
 import { jsonResponse } from "../lib/http.mjs";
 
 export function handleClerkConfig(request, env, headers) {
@@ -209,8 +210,21 @@ export async function handleGetUserSettings(request, env, ctx, headers) {
             THEN NOW()
             ELSE users.last_active
           END
-        RETURNING is_subscribed, reminders_enabled, reminder_email, name, phone, role, clerk_name, image_url, ai_access, ai_daily_limit
+        RETURNING is_subscribed, reminders_enabled, reminder_email, name, phone, role, clerk_name, image_url, ai_access, ai_daily_limit,
+                  (xmax = 0) AS is_new_user
       `);
+
+      // Automatically register newly signed-up users in Resend Marketing (General segment)
+      if (row?.is_new_user && ctx?.waitUntil) {
+        ctx.waitUntil(
+          syncContactToResend(env, {
+            email: userEmail,
+            name: row.clerk_name || row.name || clerkName,
+            isSubscribed: !!row.is_subscribed,
+            unsubscribed: false,
+          })
+        );
+      }
     }
 
     if (!row) {

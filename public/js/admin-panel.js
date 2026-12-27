@@ -387,7 +387,10 @@ export const AdminPanel = {
         admins: 'admins',
       };
       if (preview) {
-        preview.innerHTML = `Will email <strong>${this._recipientCount}</strong> ${labels[audience] || 'users'} (excludes unsubscribed). Personalized with each user's solved count &amp; a direct <code>/?q=</code> problem link.`;
+        const quotaNote = this._recipientCount > 20
+          ? '<br><span style="color:var(--medium);">💡 Tip: For big blasts, use your <strong>Resend Marketing Broadcasts</strong> (unlimited, 0 transactional quota used). Transactional sends use <code>batch.send()</code> (100/day free cap).</span>'
+          : '';
+        preview.innerHTML = `Will email <strong>${this._recipientCount}</strong> ${labels[audience] || 'users'} (excludes unsubscribed). Personalized with each user's solved count &amp; a direct <code>/?q=</code> problem link.${quotaNote}`;
       }
     } catch (err) {
       if (preview) preview.textContent = `Could not count recipients: ${err.message}`;
