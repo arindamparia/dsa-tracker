@@ -1,5 +1,5 @@
 import { getAuthEmail, unauthorized } from "./clerk-auth.mjs";
-import { getDb, initSchema } from "./db.mjs";
+import { getDb, withSchema } from "./db.mjs";
 import { CORS_HEADERS as CORS } from "./cors.mjs";
 
 export const handler = async (event) => {
@@ -14,15 +14,14 @@ export const handler = async (event) => {
     const { reminders_enabled, reminder_email, name, phone } = JSON.parse(event.body || "{}");
 
     const sql = getDb();
-    await initSchema(sql); // ensure columns exist
-    await sql`
+    await withSchema(sql, () => sql`
       UPDATE users
       SET reminders_enabled = ${!!reminders_enabled},
           reminder_email    = ${reminder_email?.trim() || null},
           name              = ${name?.trim()           || null},
           phone             = ${phone?.trim()          || null}
       WHERE email = ${userEmail}
-    `;
+    `);
 
     return {
       statusCode: 200,

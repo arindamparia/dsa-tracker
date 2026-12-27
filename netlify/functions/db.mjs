@@ -7,6 +7,26 @@ export function getDb() {
   return neon(process.env.NEON_DATABASE_URL);
 }
 
+export function isMissingSchemaError(err) {
+  return (
+    err?.code === "42703" ||
+    err?.code === "42P01" ||
+    /does not exist/i.test(err?.message || "")
+  );
+}
+
+// initSchema runs ~46 sequential DDL round-trips; only invoke it if a query
+// fails because a table or column is missing.
+export async function withSchema(sql, fn) {
+  try {
+    return await fn();
+  } catch (err) {
+    if (!isMissingSchemaError(err)) throw err;
+    await initSchema(sql);
+    return await fn();
+  }
+}
+
 export async function initSchema(sql) {
   // ── Core tables ─────────────────────────────────────────────────
   await sql`

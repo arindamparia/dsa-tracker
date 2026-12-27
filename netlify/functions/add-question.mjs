@@ -1,4 +1,4 @@
-import { getDb, initSchema } from "./db.mjs";
+import { getDb, withSchema } from "./db.mjs";
 import { getAuthEmail, unauthorized } from "./clerk-auth.mjs";
 import { CORS_HEADERS as CORS } from "./cors.mjs";
 
@@ -16,10 +16,12 @@ export const handler = async (event) => {
 
   try {
     const sql = getDb();
-    await initSchema(sql);
 
     // ── Role check — ADMIN only ───────────────────────────────────
-    const [userRow] = await sql`SELECT role FROM users WHERE email = ${userEmail}`;
+    const [userRow] = await withSchema(
+      sql,
+      () => sql`SELECT role FROM users WHERE email = ${userEmail}`
+    );
     if (!userRow || userRow.role !== 'ADMIN') {
       return { statusCode: 403, headers: CORS, body: JSON.stringify({ ok: false, error: 'Admin access required' }) };
     }
@@ -37,11 +39,11 @@ export const handler = async (event) => {
     const tagsArr = Array.isArray(tags) ? tags : (tags ? String(tags).split(",").map(t => t.trim()).filter(Boolean) : []);
     const secOrder = section_order ?? 99;
     
-    const result = await sql`
+    const result = await withSchema(sql, () => sql`
       INSERT INTO questions (lc_number, name, url, topic, difficulty, section, section_order, tags)
       VALUES (${lc_number}, ${name}, ${url}, ${topic}, ${difficulty}, ${section}, ${secOrder}, ${tagsArr})
       RETURNING *
-    `;
+    `);
     return { statusCode: 201, headers: CORS, body: JSON.stringify({ ok: true, question: result[0] }) };
   } catch (err) {
     if (err.code === "23505" || (err.message && err.message.includes("unique"))) {

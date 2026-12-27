@@ -1,4 +1,4 @@
-import { getDb, initSchema } from "./db.mjs";
+import { getDb, withSchema } from "./db.mjs";
 import { getAuthEmail, unauthorized } from "./clerk-auth.mjs";
 import { CORS_HEADERS as CORS } from "./cors.mjs";
 
@@ -15,9 +15,8 @@ export const handler = async (event) => {
 
   try {
     const sql = getDb();
-    await initSchema(sql);
 
-    const rows = await sql`
+    const rows = await withSchema(sql, () => sql`
       SELECT
         q.lc_number,
         q.name,
@@ -46,7 +45,7 @@ export const handler = async (event) => {
         ON p.lc_number = q.lc_number
        AND p.user_email = ${userEmail}
       ORDER BY q.section_order ASC, q.lc_number ASC
-    `;
+    `);
 
     return {
       statusCode: 200,

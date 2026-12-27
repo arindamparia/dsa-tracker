@@ -5,13 +5,19 @@ import { test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 // ── Fakes ────────────────────────────────────────────────────────────────
-const db = { user: {}, rateRows: new Map(), daily: new Map(), queries: [] };
+const db = { user: {}, rateRows: new Map(), daily: new Map(), queries: [], failOnceWith: null };
 const redisLimiter = { hits: new Map(), enabled: false };
 let authEmail = 'student@example.com';
 
 const fakeSql = async (strings, ...vals) => {
   const q = strings.join('?').replace(/\s+/g, ' ').trim();
   db.queries.push(q);
+  if (db.failOnceWith && !/^(CREATE|ALTER|UPDATE users SET|DELETE FROM ai_rate_limits|DO \$\$)/.test(q)) {
+    const err = db.failOnceWith; db.failOnceWith = null; throw err;
+  }
+  if (q.startsWith('SELECT role FROM users')) return [{ role: 'ADMIN' }];
+  if (q.startsWith('INSERT INTO questions')) return [{ lc_number: vals[0] }];
+  if (q.startsWith('SELECT q.lc_number')) return [{ lc_number: 1, name: 'Two Sum' }];
   if (q.startsWith('SELECT ai_access')) return [db.user];
   if (q.startsWith('INSERT INTO ai_daily_usage')) {          // atomic "take one use if under limit"
     const [email, day, limit] = vals; const k = `${email}|${day}`; const c = db.daily.get(k) ?? 0;
@@ -74,12 +80,15 @@ process.env.CLERK_SECRET_KEY = 'sk_test'; process.env.UPSTASH_REDIS_REST_URL = '
 
 const { handler: analyze } = await import('../netlify/functions/analyze-code.mjs');
 const { handler: getSettings } = await import('../netlify/functions/get-user-settings.mjs');
+const { handler: getQuestions } = await import('../netlify/functions/get-questions.mjs');
+const { handler: addQuestion } = await import('../netlify/functions/add-question.mjs');
+const { handler: updateReminders } = await import('../netlify/functions/update-reminder-settings.mjs');
 
 const req = (body) => ({ httpMethod: 'POST', headers: { authorization: 'Bearer t' }, body: JSON.stringify(body) });
 const A = { action: 'analyze', title: 'Two Sum', code: 'class Solution { int[] twoSum(int[] a,int t){ return null; } }', platform: 'LeetCode' };
 
 beforeEach(() => {
-  db.user = { ai_access: true, ai_daily_limit: 4, is_subscribed: false }; db.rateRows.clear(); db.daily.clear(); db.queries.length = 0;
+  db.user = { ai_access: true, ai_daily_limit: 4, is_subscribed: false }; db.rateRows.clear(); db.daily.clear(); db.queries.length = 0; db.failOnceWith = null;
   redisLimiter.hits.clear(); aiCalls = []; aiBehaviour = happy; authEmail = 'student@example.com';
 });
 
@@ -231,5 +240,44 @@ test('get-user-settings: no token → 401', async () => {
 
 test('get-user-settings: skips the ~46-statement schema migration when the upsert works', async () => {
   await getSettings({ httpMethod: 'GET', headers: { authorization: 'Bearer t' } }, {});
+  assert.ok(!db.queries.some(q => /^(CREATE|ALTER) /.test(q)), 'initSchema ran on the hot path');
+});
+
+// ── Lazy schema migration on remaining endpoints ─────────────────────────
+test('get-questions: skips initSchema on normal requests, migrates and retries on missing schema', async () => {
+  const res = await getQuestions({ httpMethod: 'GET', headers: { authorization: 'Bearer t' } });
+  assert.equal(res.statusCode, 200);
+  assert.ok(!db.queries.some(q => /^(CREATE|ALTER) /.test(q)), 'initSchema ran on the hot path');
+
+  db.queries.length = 0;
+  db.failOnceWith = Object.assign(new Error('column q.hint does not exist'), { code: '42703' });
+  const retried = await getQuestions({ httpMethod: 'GET', headers: { authorization: 'Bearer t' } });
+  assert.equal(retried.statusCode, 200);
+  assert.ok(db.queries.some(q => /^(CREATE|ALTER) /.test(q)), 'initSchema did not run after 42703');
+});
+
+test('add-question: skips initSchema on normal requests, migrates and retries on missing table', async () => {
+  const event = { httpMethod: 'POST', headers: { authorization: 'Bearer t' }, body: JSON.stringify({
+    lc_number: 1, name: 'Two Sum', url: 'https://leetcode.com/problems/two-sum/',
+    topic: 'Array', difficulty: 'Easy', section: 'Arrays',
+  }) };
+  const res = await addQuestion(event);
+  assert.equal(res.statusCode, 201);
+  assert.ok(!db.queries.some(q => /^(CREATE|ALTER) /.test(q)), 'initSchema ran on the hot path');
+
+  db.queries.length = 0;
+  db.failOnceWith = Object.assign(new Error('relation "users" does not exist'), { code: '42P01' });
+  const retried = await addQuestion(event);
+  assert.equal(retried.statusCode, 201);
+  assert.ok(db.queries.some(q => /^(CREATE|ALTER) /.test(q)), 'initSchema did not run after 42P01');
+});
+
+test('update-reminder-settings: skips initSchema on normal requests', async () => {
+  const res = await updateReminders({
+    httpMethod: 'POST',
+    headers: { authorization: 'Bearer t' },
+    body: JSON.stringify({ reminders_enabled: true, reminder_email: 'a@b.c', name: 'A', phone: '' }),
+  });
+  assert.equal(res.statusCode, 200);
   assert.ok(!db.queries.some(q => /^(CREATE|ALTER) /.test(q)), 'initSchema ran on the hot path');
 });
