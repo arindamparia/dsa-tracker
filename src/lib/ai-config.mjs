@@ -4,23 +4,16 @@ export const AIProvider = {
   OPENROUTER: "openrouter",
 };
 
-// Cheapest & fastest (~1.6s) — classification, ranking, short hints
-const NANO_CHAIN = [
+// Ultra-cheap & fast GPT-6 tier — hints, classification, ranking, coaching, chat
+const LUNA_CHAIN = [
+  { provider: AIProvider.OPENAI, model: "gpt-6-luna" },
   { provider: AIProvider.OPENAI, model: "gpt-5.4-nano" },
-  { provider: AIProvider.OPENAI, model: "gpt-5.4-mini" },
   { provider: AIProvider.GEMINI, model: "gemini-flash-lite-latest" },
 ];
 
-// Best balance of reasoning quality, speed (~1.7s), and cost — code review & coaching
-const MINI_CHAIN = [
-  { provider: AIProvider.OPENAI, model: "gpt-5.4-mini" },
-  { provider: AIProvider.OPENAI, model: "gpt-4o-mini" },
-  { provider: AIProvider.GEMINI, model: "gemini-3-flash-preview" },
-];
-
-// Highest code correctness & optimality — cached permanently per (lc_number, language)
-const HARD_GHOST_CHAIN = [
-  { provider: AIProvider.OPENAI, model: "gpt-5.5-2026-04-23" },
+// High-accuracy GPT-6 tier — code analysis & Hard Ghost Replay (both cached!)
+const SOL_CHAIN = [
+  { provider: AIProvider.OPENAI, model: "gpt-6.2-sol" },
   { provider: AIProvider.OPENAI, model: "gpt-5.4-mini" },
   { provider: AIProvider.GEMINI, model: "gemini-3-flash-preview" },
 ];
@@ -28,48 +21,48 @@ const HARD_GHOST_CHAIN = [
 export const AI_CONFIG = {
   analyze_code_hint: {
     provider: AIProvider.OPENAI,
-    model: "gpt-5.4-nano",
-    fallbackChain: NANO_CHAIN,
+    model: "gpt-6-luna",
+    fallbackChain: LUNA_CHAIN,
   },
   analyze_code_mismatch: {
     provider: AIProvider.OPENAI,
-    model: "gpt-5.4-nano",
-    fallbackChain: NANO_CHAIN,
+    model: "gpt-6-luna",
+    fallbackChain: LUNA_CHAIN,
   },
   analyze_code_full: {
     provider: AIProvider.OPENAI,
-    model: "gpt-5.4-mini",
-    fallbackChain: MINI_CHAIN,
+    model: "gpt-6.2-sol",
+    fallbackChain: SOL_CHAIN,
   },
   generate_ghost_easy: {
     provider: AIProvider.OPENAI,
-    model: "gpt-5.4-mini",
-    fallbackChain: MINI_CHAIN,
+    model: "gpt-6-luna",
+    fallbackChain: LUNA_CHAIN,
   },
   generate_ghost_hard: {
     provider: AIProvider.OPENAI,
-    model: "gpt-5.5-2026-04-23",
-    fallbackChain: HARD_GHOST_CHAIN,
+    model: "gpt-6.2-sol",
+    fallbackChain: SOL_CHAIN,
   },
   submit_feedback: {
     provider: AIProvider.OPENAI,
-    model: "gpt-5.4-nano",
-    fallbackChain: NANO_CHAIN,
+    model: "gpt-6-luna",
+    fallbackChain: LUNA_CHAIN,
   },
   rank_similar_problems: {
     provider: AIProvider.OPENAI,
-    model: "gpt-5.4-nano",
-    fallbackChain: NANO_CHAIN,
+    model: "gpt-6-luna",
+    fallbackChain: LUNA_CHAIN,
   },
   mock_interview: {
     provider: AIProvider.OPENAI,
-    model: "gpt-5.4-mini",
-    fallbackChain: MINI_CHAIN,
+    model: "gpt-6-luna",
+    fallbackChain: LUNA_CHAIN,
   },
   ghost_chat: {
     provider: AIProvider.OPENAI,
-    model: "gpt-5.4-mini",
-    fallbackChain: MINI_CHAIN,
+    model: "gpt-6-luna",
+    fallbackChain: LUNA_CHAIN,
   },
 };
 

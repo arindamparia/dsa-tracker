@@ -258,14 +258,15 @@ test("worker: sync-resend-contacts rejects GET (405) and unauthenticated POST (4
   assert.equal(postRes.status, 401);
 });
 
-test("ai-config: uses tiered OpenAI models with Gemini fallback", () => {
-  assert.equal(AI_CONFIG.submit_feedback.model, "gpt-5.4-nano");
-  assert.equal(AI_CONFIG.rank_similar_problems.model, "gpt-5.4-nano");
-  assert.equal(AI_CONFIG.analyze_code_hint.model, "gpt-5.4-nano");
-  assert.equal(AI_CONFIG.analyze_code_full.model, "gpt-5.4-mini");
-  assert.equal(AI_CONFIG.mock_interview.model, "gpt-5.4-mini");
-  assert.equal(AI_CONFIG.ghost_chat.model, "gpt-5.4-mini");
-  assert.equal(AI_CONFIG.generate_ghost_hard.model, "gpt-5.5-2026-04-23");
+test("ai-config: uses GPT-6 luna & sol tiers with Gemini fallback", () => {
+  assert.equal(AI_CONFIG.submit_feedback.model, "gpt-6-luna");
+  assert.equal(AI_CONFIG.rank_similar_problems.model, "gpt-6-luna");
+  assert.equal(AI_CONFIG.analyze_code_hint.model, "gpt-6-luna");
+  assert.equal(AI_CONFIG.mock_interview.model, "gpt-6-luna");
+  assert.equal(AI_CONFIG.ghost_chat.model, "gpt-6-luna");
+  assert.equal(AI_CONFIG.generate_ghost_easy.model, "gpt-6-luna");
+  assert.equal(AI_CONFIG.analyze_code_full.model, "gpt-6.2-sol");
+  assert.equal(AI_CONFIG.generate_ghost_hard.model, "gpt-6.2-sol");
 
   for (const [k, cfg] of Object.entries(AI_CONFIG)) {
     assert.ok(Array.isArray(cfg.fallbackChain) && cfg.fallbackChain.length >= 2, k);
