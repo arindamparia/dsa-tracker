@@ -7,11 +7,15 @@
 <meta name="description" content="Master Data Structures and Algorithms with AlgoTracker (algotracker.xyz). Track 450+ LeetCode, Codeforces &amp; CSES problems with AI Code Analysis, Ghost Replay, Socratic Mock Interviews, 527+ company prep filters, and spaced repetition." />
 <meta name="keywords" content="DSA tracker, LeetCode tracker, free coding interview prep, Blind 75 tracker, company wise LeetCode questions, spaced repetition DSA, AI mock interview, coding round simulator, Arindam Paria, AlgoTracker" />
 <meta name="author" content="Arindam Paria" />
-<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="theme-color" content="#7c6af7" />
+<link rel="manifest" href="/manifest.json" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
 <link rel="canonical" href="https://algotracker.xyz/welcome" />
 
 <!-- Open Graph -->
 <meta property="og:type" content="website" />
+<meta property="og:locale" content="en_US" />
 <meta property="og:url" content="https://algotracker.xyz/welcome" />
 <meta property="og:site_name" content="AlgoTracker" />
 <meta property="og:title" content="AlgoTracker — Free AI-Powered DSA &amp; LeetCode Tracker" />
@@ -43,23 +47,57 @@
       "@type": "Organization",
       "name": "AlgoTracker",
       "url": "https://algotracker.xyz/",
-      "logo": "https://algotracker.xyz/icons/icon-512.png",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://algotracker.xyz/icons/icon-512.png",
+        "width": 512,
+        "height": 512
+      },
       "founder": {
         "@type": "Person",
         "name": "Arindam Paria",
         "url": "https://arindamparia.in"
-      }
+      },
+      "sameAs": [
+        "https://arindamparia.in",
+        "https://github.com/arindamparia/dsa-tracker"
+      ]
     },
     {
       "@type": "SoftwareApplication",
       "name": "AlgoTracker",
-      "operatingSystem": "Web",
+      "operatingSystem": "Web, iOS, Android, macOS, Windows",
       "applicationCategory": "EducationalApplication",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      },
+      "browserRequirements": "Requires a modern web browser",
+      "inLanguage": "en",
+      "isAccessibleForFree": true,
+      "offers": [
+        {
+          "@type": "Offer",
+          "name": "Free Plan",
+          "price": "0",
+          "priceCurrency": "USD",
+          "description": "450+ problems, 527+ company filters, SRS queue, Ghost Replay, Snowy mock interviews, Focus/Round modes & 4 AI code reviews per day."
+        },
+        {
+          "@type": "Offer",
+          "name": "Pro Plan",
+          "price": "0",
+          "priceCurrency": "USD",
+          "description": "Everything in Free plus 10+ AI code reviews per day."
+        }
+      ],
+      "featureList": [
+        "450+ curated LeetCode, Codeforces, AtCoder & CSES problems",
+        "Instant AI code complexity, approach & style review with unchanged-code caching",
+        "Ghost Replay live optimal walkthroughs in C++ & Java for Hard problems",
+        "Socratic Mock Interviews with Snowy AI coach",
+        "527+ company filters with weighted Interview Readiness Scores",
+        "Anki-style spaced-repetition review queue (1d, 3d, 1w, 2w, 1mo)",
+        "Timed Coding Round simulator (30–120 min) & Focus Mode",
+        "Weakness Heatmap, Mastery Radar Chart & Smart Pick priority queue",
+        "Shareable problem spotlight deep-links (/?q=number)"
+      ],
       "description": "AI-powered DSA tracker and coding interview prep platform with 450+ curated problems, 527+ company filters, Ghost Replay, Socratic Mock Interviews, instant AI code reviews, and spaced repetition.",
       "url": "https://algotracker.xyz/",
       "author": {
@@ -67,6 +105,31 @@
         "name": "Arindam Paria",
         "url": "https://arindamparia.in"
       }
+    },
+    {
+      "@type": "HowTo",
+      "name": "How to prepare for coding interviews with AlgoTracker",
+      "description": "Turn daily LeetCode practice into consistent interview performance in three steps.",
+      "step": [
+        {
+          "@type": "HowToStep",
+          "position": 1,
+          "name": "Pick a topic, pattern, or target company",
+          "text": "Filter 450+ problems by topic roadmap, difficulty, or 527+ companies — or press R for Smart Pick."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 2,
+          "name": "Solve, review with AI, and practice out loud",
+          "text": "Save your code, run instant AI complexity & correctness analysis, summon Ghost Replay on Hard problems, or practice with Snowy."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 3,
+          "name": "Lock patterns in with spaced repetition",
+          "text": "Star tricky problems to review them at 1-day, 3-day, 1-week, 2-week, and 1-month intervals until the pattern is second nature."
+        }
+      ]
     },
     {
       "@type": "FAQPage",
@@ -224,6 +287,31 @@
       </article>
     </div>
     <p style="margin-top:18px;font-size:14px;"><a href="/features">Explore the full feature breakdown →</a></p>
+  </section>
+
+  <section class="section" id="how-it-works">
+    <div class="section-head">
+      <div class="section-kicker">3-step workflow</div>
+      <h2>How AlgoTracker Turns Practice Into Offers</h2>
+      <p class="section-desc">Built around active recall, deliberate practice, and fast feedback loops rather than mindless checkbox ticking.</p>
+    </div>
+    <div class="grid-3">
+      <article class="card">
+        <div class="card-icon">1</div>
+        <h3>Pick the Highest-Signal Problem</h3>
+        <p>Follow the <a href="/topics">topic roadmap</a>, filter by one of <a href="/companies">527+ companies</a>, or press <code>R</code> for <strong>Smart Pick</strong> — which weighs weak sections, SRS urgency, and difficulty progression.</p>
+      </article>
+      <article class="card">
+        <div class="card-icon">2</div>
+        <h3>Analyze, Debug &amp; Think Out Loud</h3>
+        <p>Paste your code for instant Big-O &amp; style feedback, open <strong>Ghost Replay</strong> when stuck on a Hard problem, or rehearse verbally with <strong>Snowy</strong> in a Socratic mock interview.</p>
+      </article>
+      <article class="card">
+        <div class="card-icon">3</div>
+        <h3>Retain Patterns Long-Term</h3>
+        <p>Mark tricky questions for <a href="/spaced-repetition">spaced repetition</a> (1d → 3d → 1w → 2w → 1mo) and test yourself under pressure in AI-free timed Coding Rounds.</p>
+      </article>
+    </div>
   </section>
 
   <section class="section" id="guides">

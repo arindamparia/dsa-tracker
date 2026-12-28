@@ -1,6 +1,24 @@
 /
   Link: </css/table.css>; rel=preload; as=style, </css/controls.css>; rel=preload; as=style, </css/base.css>; rel=preload; as=style, </css/sections.css>; rel=preload; as=style, </css/modal.css>; rel=preload; as=style
 
+/welcome
+  Link: </css/landing.css>; rel=preload; as=style
+
+/features
+  Link: </css/landing.css>; rel=preload; as=style
+
+/topics
+  Link: </css/landing.css>; rel=preload; as=style
+
+/companies
+  Link: </css/landing.css>; rel=preload; as=style
+
+/blind-75
+  Link: </css/landing.css>; rel=preload; as=style
+
+/spaced-repetition
+  Link: </css/landing.css>; rel=preload; as=style
+
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff

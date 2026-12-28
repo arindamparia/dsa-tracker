@@ -25,6 +25,7 @@
 
 <!-- Open Graph / Facebook -->
 <meta property="og:type" content="website" />
+<meta property="og:locale" content="en_US" />
 <meta property="og:url" content="https://algotracker.xyz/" />
 <meta property="og:site_name" content="AlgoTracker" />
 <meta property="og:title" content="AlgoTracker - Master Data Structures & Algorithms | Elite DSA & Interview Prep" />
@@ -57,12 +58,21 @@
       "@type": "Organization",
       "name": "AlgoTracker",
       "url": "https://algotracker.xyz/",
-      "logo": "https://algotracker.xyz/icons/icon-512.png",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://algotracker.xyz/icons/icon-512.png",
+        "width": 512,
+        "height": 512
+      },
       "founder": {
         "@type": "Person",
         "name": "Arindam Paria",
         "url": "https://arindamparia.in"
-      }
+      },
+      "sameAs": [
+        "https://arindamparia.in",
+        "https://github.com/arindamparia/dsa-tracker"
+      ]
     },
     {
       "@type": "SoftwareApplication",
