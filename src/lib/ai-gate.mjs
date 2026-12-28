@@ -133,7 +133,7 @@ async function ensureUsageTable(sql) {
 const utcDay = () => new Date().toISOString().slice(0, 10);
 
 async function consumeDailyUse(sql, userEmail, limit) {
-  if (limit <= 0) return false;
+  if (limit <= 0) return { allowed: false, count: 0 };
   try {
     const rows = await sql`
       INSERT INTO ai_daily_usage (user_email, day, count)
@@ -143,7 +143,10 @@ async function consumeDailyUse(sql, userEmail, limit) {
       WHERE ai_daily_usage.count < ${limit}
       RETURNING count
     `;
-    return rows.length > 0;
+    if (rows.length > 0) {
+      return { allowed: true, count: Number(rows[0].count) };
+    }
+    return { allowed: false, count: limit };
   } catch (err) {
     if (err?.code === "42P01" || /does not exist/i.test(err?.message || "")) {
       await ensureUsageTable(sql);
@@ -155,25 +158,53 @@ async function consumeDailyUse(sql, userEmail, limit) {
         WHERE ai_daily_usage.count < ${limit}
         RETURNING count
       `;
-      return rows.length > 0;
+      if (rows.length > 0) {
+        return { allowed: true, count: Number(rows[0].count) };
+      }
+      return { allowed: false, count: limit };
+    }
+    throw err;
+  }
+}
+
+export async function getDailyUsage(sql, userEmail) {
+  try {
+    const [row] = await sql`
+      SELECT count FROM ai_daily_usage
+      WHERE user_email = ${userEmail} AND day = ${utcDay()}
+      LIMIT 1
+    `;
+    return Number(row?.count ?? 0);
+  } catch (err) {
+    if (err?.code === "42P01" || /does not exist/i.test(err?.message || "")) {
+      return 0;
     }
     throw err;
   }
 }
 
 export async function refundDailyUse(sql, userEmail) {
-  if (userEmail === ADMIN_EMAIL) return;
+  if (userEmail === ADMIN_EMAIL) return null;
   try {
-    await sql`
+    const rows = await sql`
       UPDATE ai_daily_usage SET count = count - 1
       WHERE user_email = ${userEmail} AND day = ${utcDay()} AND count > 0
+      RETURNING count
     `;
-  } catch { /* best effort */ }
+    return rows.length ? Number(rows[0].count) : 0;
+  } catch {
+    return null;
+  }
 }
 
 export async function aiGate(env, sql, userEmail, headers, opts = {}) {
-  const { skipDailyLimit = false, skipPerMinute = false, fnName = "ai" } = opts;
-  if (userEmail === ADMIN_EMAIL) return null;
+  const { skipDailyLimit = false, skipPerMinute = false, fnName = "ai", quotaOut = null } = opts;
+  if (userEmail === ADMIN_EMAIL) {
+    if (quotaOut) {
+      Object.assign(quotaOut, { unlimited: true, used: 0, limit: null, remaining: null });
+    }
+    return null;
+  }
 
   const clients = createRedisClients(env);
 
@@ -185,13 +216,20 @@ export async function aiGate(env, sql, userEmail, headers, opts = {}) {
   if (!skipDailyLimit) {
     try {
       let row = await getCachedRow(clients.redis, userEmail);
-      if (!row) {
+      if (!row || row.role === undefined) {
         const [fetched] = await sql`
-          SELECT ai_access, ai_daily_limit, is_subscribed
+          SELECT ai_access, ai_daily_limit, is_subscribed, role
           FROM users WHERE email = ${userEmail} LIMIT 1
         `;
         row = fetched ?? {};
         await setCachedRow(clients.redis, userEmail, row);
+      }
+
+      if (row.role === "ADMIN") {
+        if (quotaOut) {
+          Object.assign(quotaOut, { unlimited: true, used: 0, limit: null, remaining: null });
+        }
+        return null;
       }
 
       if (row.ai_access === false) {
@@ -206,21 +244,43 @@ export async function aiGate(env, sql, userEmail, headers, opts = {}) {
         );
       }
 
-      const baseLimit = row.ai_daily_limit ?? 4;
-      const dailyLimit = row.is_subscribed && baseLimit < 10 ? 10 : baseLimit;
+      const baseLimit = Number.isFinite(Number(row.ai_daily_limit)) ? Number(row.ai_daily_limit) : 4;
+      const dailyLimit = row.is_subscribed && baseLimit < 10 ? 10 : Math.max(0, baseLimit);
 
-      if (!(await consumeDailyUse(sql, userEmail, dailyLimit))) {
+      const consumption = await consumeDailyUse(sql, userEmail, dailyLimit);
+      const quota = {
+        unlimited: false,
+        used: consumption.count,
+        limit: dailyLimit,
+        remaining: Math.max(0, dailyLimit - consumption.count),
+      };
+      if (quotaOut) Object.assign(quotaOut, quota);
+
+      if (!consumption.allowed) {
         return jsonResponse(
           {
             ok: false,
             error: "daily_limit_reached",
-            message: `You've used all ${dailyLimit} AI analyses for today. Resets at midnight UTC.`,
+            message: `Daily limit reached (${dailyLimit}/${dailyLimit} used). Resets at midnight UTC.`,
+            quota,
           },
           429,
           headers
         );
       }
-    } catch { /* fail open */ }
+    } catch (err) {
+      // Fail closed on daily quota checks so hard limits cannot be bypassed by DB blips.
+      console.error(JSON.stringify({ level: "error", message: "aiGate daily quota check failed", error: err?.message }));
+      return jsonResponse(
+        {
+          ok: false,
+          error: "quota_check_failed",
+          message: "Could not verify your daily AI limit right now. Please try again shortly.",
+        },
+        503,
+        headers
+      );
+    }
   }
 
   return null;

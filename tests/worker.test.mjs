@@ -13,6 +13,7 @@ import {
 import { computeSegmentDiff } from "../src/lib/resend-contacts.mjs";
 import { AI_CONFIG, AIProvider } from "../src/lib/ai-config.mjs";
 import { callAI } from "../src/lib/ai-service.mjs";
+import { aiGate } from "../src/lib/ai-gate.mjs";
 
 const makeEnv = (overrides = {}) => ({
   URL: "https://algotracker.xyz",
@@ -297,4 +298,59 @@ test("callAI: falls back automatically when primary provider returns 401", async
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test("aiGate: enforces hard daily limit across repeated single-question reviews, returns remaining, and fails closed", async () => {
+  let count = 0;
+  let shouldThrow = false;
+  const fakeSql = async (strings, ...vals) => {
+    const q = strings.join("?").replace(/\s+/g, " ").trim();
+    if (shouldThrow && q.startsWith("INSERT INTO ai_daily_usage")) {
+      throw new Error("db down");
+    }
+    if (q.startsWith("SELECT ai_access")) {
+      return [{ ai_access: true, ai_daily_limit: 4, is_subscribed: false, role: "USER" }];
+    }
+    if (q.startsWith("INSERT INTO ai_daily_usage")) {
+      const limit = vals[2];
+      if (count >= limit) return [];
+      count++;
+      return [{ count }];
+    }
+    return [{ count: 1 }];
+  };
+
+  for (let i = 1; i <= 4; i++) {
+    const quota = {};
+    const blocked = await aiGate({}, fakeSql, "free@example.com", {}, { fnName: "analyze_code", quotaOut: quota });
+    assert.equal(blocked, null, `call ${i} should pass`);
+    assert.deepEqual(quota, { unlimited: false, used: i, limit: 4, remaining: 4 - i });
+  }
+
+  // 5th attempt (even on the exact same question) MUST be strictly rejected with 429 and 0 remaining
+  const quota5 = {};
+  const blocked5 = await aiGate({}, fakeSql, "free@example.com", {}, { fnName: "analyze_code", quotaOut: quota5 });
+  assert.equal(blocked5.status, 429);
+  const body5 = await blocked5.json();
+  assert.equal(body5.error, "daily_limit_reached");
+  assert.deepEqual(body5.quota, { unlimited: false, used: 4, limit: 4, remaining: 0 });
+
+  // DB error during quota check MUST fail closed (503), never bypass limit
+  shouldThrow = true;
+  const blockedErr = await aiGate({}, fakeSql, "free@example.com", {}, { fnName: "analyze_code" });
+  assert.equal(blockedErr.status, 503);
+
+  // Promoted ADMIN gets unlimited
+  shouldThrow = false;
+  const adminSql = async (strings) => {
+    const q = strings.join("?").replace(/\s+/g, " ").trim();
+    if (q.startsWith("SELECT ai_access")) {
+      return [{ ai_access: true, ai_daily_limit: 4, is_subscribed: true, role: "ADMIN" }];
+    }
+    return [{ count: 1 }];
+  };
+  const adminQuota = {};
+  const adminBlocked = await aiGate({}, adminSql, "mod@example.com", {}, { fnName: "analyze_code", quotaOut: adminQuota });
+  assert.equal(adminBlocked, null);
+  assert.equal(adminQuota.unlimited, true);
 });

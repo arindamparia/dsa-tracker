@@ -58,6 +58,49 @@ function _setCachedMismatch(lc, codeHash, reason) {
   } catch {}
 }
 
+const QUOTA_STORE_KEY = 'dsa_ai_quota_v1';
+
+function _getTodayUtc() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function _saveQuota(quota) {
+  if (!quota || typeof quota !== 'object') return;
+  try {
+    localStorage.setItem(QUOTA_STORE_KEY, JSON.stringify({ day: _getTodayUtc(), ...quota }));
+  } catch {}
+  if (state) state.aiQuota = quota;
+}
+
+function _getQuota() {
+  if (state?.aiQuota && typeof state.aiQuota === 'object') return state.aiQuota;
+  try {
+    const raw = JSON.parse(localStorage.getItem(QUOTA_STORE_KEY) || 'null');
+    if (raw && raw.day === _getTodayUtc()) return raw;
+  } catch {}
+  return null;
+}
+
+function _formatQuotaBadge(quota) {
+  if (!quota) return '';
+  if (quota.unlimited) {
+    return '<span class="air-chip air-chip--quota-inf">∞ Unlimited</span>';
+  }
+  const rem = Math.max(0, Number(quota.remaining ?? 0));
+  const lim = Number(quota.limit ?? 0);
+  if (!lim) return '';
+  const cls = rem === 0 ? 'air-chip--quota-zero' : rem <= 1 ? 'air-chip--quota-low' : 'air-chip--quota';
+  return `<span class="air-chip ${cls}" title="Daily AI code reviews remaining (resets midnight UTC)">${rem}/${lim} left today</span>`;
+}
+
+function _formatQuotaToast(quota) {
+  if (!quota) return '';
+  if (quota.unlimited) return ' (Unlimited)';
+  const rem = Math.max(0, Number(quota.remaining ?? 0));
+  const lim = Number(quota.limit ?? 0);
+  return lim ? ` · ${rem}/${lim} left today` : '';
+}
+
 function _clearCachedMismatch(lc) {
   try {
     const map = JSON.parse(sessionStorage.getItem(MISMATCH_STORE_KEY) || '{}');
@@ -203,9 +246,10 @@ window.airSwitchTab = function(btn, tab) {
   section.querySelector(`.air-${tab}-panel`).style.display = '';
 };
 
-export function buildAIReviewHTML(lc, data, { isCached = false } = {}) {
+export function buildAIReviewHTML(lc, data, { isCached = false, quota = null } = {}) {
   if (!data) return '';
 
+  const qInfo = quota || _getQuota();
   const ap  = data.approach   || {};
   const eff = data.efficiency || {};
   const sty = data.code_style && typeof data.code_style.readability === 'number' ? data.code_style : null;
@@ -229,8 +273,9 @@ export function buildAIReviewHTML(lc, data, { isCached = false } = {}) {
           <span class="air-chip">✓ Efficiency</span>
           ${sty ? '<span class="air-chip">✓ Code Style</span>' : ''}
           ${isCached ? '<span class="air-chip air-chip--cached" title="Reused because your code has not changed">⚡ Cached</span>' : ''}
+          ${_formatQuotaBadge(qInfo)}
         </div>
-        ${lc ? `<button class="air-reanalyze-btn" type="button" onclick="AI.analyze(${Number(lc)}, { force: true })" title="Run a fresh AI analysis even if code is unchanged">↻ Re-analyze</button>` : ''}
+        ${lc ? `<button class="air-reanalyze-btn" type="button" onclick="AI.analyze(${Number(lc)}, { force: true })" title="Run a fresh AI analysis even if code is unchanged (uses 1 daily review)">↻ Re-analyze</button>` : ''}
       </div>
 
       ${hasSummary ? `<div class="air-summary">${esc(data.summary)}</div>` : ''}
@@ -300,12 +345,16 @@ export const AI = {
     if (window.showToast) window.showToast('🔒 AI features require a subscription.', 'error');
   },
 
-  _showMismatchWarning(lc, reason, { cached = false } = {}) {
+  _showMismatchWarning(lc, reason, { cached = false, quota = null } = {}) {
     const solWrap = document.querySelector(`#row-${lc} .sol-cell-wrap`);
     if (!solWrap) return;
 
     // Remove previous warning if any
     document.getElementById(`ai-mismatch-${lc}`)?.remove();
+
+    const quotaNote = cached
+      ? `Cached — code hasn’t changed (0 extra daily uses spent)${_formatQuotaToast(quota || _getQuota())}.`
+      : `1 daily analysis used${_formatQuotaToast(quota || _getQuota())}.`;
 
     const el = document.createElement('div');
     el.id = `ai-mismatch-${lc}`;
@@ -315,7 +364,7 @@ export const AI = {
       <div style="flex:1;min-width:0;">
         <div style="font-size:12px;font-weight:700;color:#ff4757;margin-bottom:3px;letter-spacing:0.02em;">Wrong Solution Detected</div>
         <div style="font-size:12px;color:var(--text-muted);line-height:1.5;">${esc(reason || 'This code does not appear to solve this problem.')} Please paste your actual solution and try again.</div>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:6px;opacity:0.7;">${cached ? 'Cached — code hasn’t changed (0 extra daily uses spent).' : '1 daily analysis used.'}</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:6px;opacity:0.75;">${esc(quotaNote)}</div>
       </div>
       <button onclick="this.closest('[id^=ai-mismatch]').remove()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;padding:0;line-height:1;flex-shrink:0;" title="Dismiss">×</button>
     `;
@@ -345,10 +394,13 @@ export const AI = {
   },
 
   async fetchAI(action, lc_number, code = '') {
-    if (!state.isSubscribed && action !== 'hint') {
-      // The cached profile can be stale (or the 5-min cache skipped the fetch) — confirm with the server before blocking.
+    // Allow free users up to their server-enforced hard daily limit; only hard-block if AI access is disabled.
+    if (state.aiAccess === false && state.userRole !== 'ADMIN') {
       await refreshUserSettings(true);
-      if (!state.isSubscribed) { this._notSubscribedToast(); return null; }
+      if (state.aiAccess === false && state.userRole !== 'ADMIN') {
+        if (window.showToast) window.showToast('🔒 AI access is currently disabled on your account.', 'error');
+        return null;
+      }
     }
 
     const q = state.questions.find(x => String(x.lc_number) === String(lc_number));
@@ -385,6 +437,7 @@ export const AI = {
 
       // A platform timeout (504) returns an HTML body — don't let the parse error mask the status.
       const data = await res.json().catch(() => ({}));
+      if (data?.quota) _saveQuota(data.quota);
 
       // AI doesn't have knowledge of this specific problem
       if (data?.error === 'NO_SOLUTION') {
@@ -393,13 +446,13 @@ export const AI = {
       }
 
       if (!res.ok) {
-        if (res.status === 403 || data.error === 'subscription_required') {
-          this._notSubscribedToast();
+        if (res.status === 403 || data.error === 'ai_access_denied' || data.error === 'subscription_required') {
+          if (window.showToast) window.showToast(data.message || '🔒 AI access is not enabled for your account.', 'error');
           return null;
         }
         if (res.status === 429) {
           const msg = data.error === 'daily_limit_reached'
-            ? (data.message || 'Daily AI limit reached. Resets at midnight UTC.')
+            ? (data.message || `Daily AI limit reached${_formatQuotaToast(data.quota)}. Resets at midnight UTC.`)
             : 'Too many requests. Please wait a moment.';
           if (window.showToast) window.showToast(msg, 'error');
           return null;
@@ -407,7 +460,10 @@ export const AI = {
         throw new Error(data.error || 'Failed to fetch AI response');
       }
 
-      // Mismatch detected — return the full data object so analyze() can handle it
+      // Return quota alongside data for analyze() so UI always shows exact remaining count
+      if (action === 'analyze') {
+        return { payload: data.data, quota: data.quota || null };
+      }
       return data.data;
 
     } catch (err) {
@@ -525,9 +581,9 @@ export const AI = {
             q.ai_analysis = stamped;
             saveAIAnalysis(q.lc_number, stamped).catch(() => {});
           }
-          AI.renderFeedback(q.lc_number, q.ai_analysis, { isCached: true, scrollIntoView: true });
+          AI.renderFeedback(q.lc_number, q.ai_analysis, { isCached: true, scrollIntoView: true, quota: _getQuota() });
           if (window.showToast) {
-            window.showToast('⚡ Code unchanged — showing saved review (0 daily uses spent)', 'info');
+            window.showToast(`⚡ Code unchanged — saved review shown (0 spent${_formatQuotaToast(_getQuota())})`, 'info');
           }
           return;
         }
@@ -535,9 +591,9 @@ export const AI = {
 
       const cachedMismatchReason = _getCachedMismatch(lc, codeHash);
       if (cachedMismatchReason) {
-        this._showMismatchWarning(lc, cachedMismatchReason, { cached: true });
+        this._showMismatchWarning(lc, cachedMismatchReason, { cached: true, quota: _getQuota() });
         if (window.showToast) {
-          window.showToast('⚠️ Same code as last check — 0 extra daily uses spent', 'info');
+          window.showToast(`⚠️ Same code as last check (0 extra spent${_formatQuotaToast(_getQuota())})`, 'info');
         }
         return;
       }
@@ -555,7 +611,7 @@ export const AI = {
     }
     this._showLoadingSkeleton(lc);
 
-    const analysis = await this.fetchAI('analyze', lc, code);
+    const result = await this.fetchAI('analyze', lc, code);
 
     this._hideLoadingSkeleton(lc);
     if (analyzeBtn) {
@@ -564,13 +620,17 @@ export const AI = {
       analyzeBtn.classList.remove('loading');
     }
 
-    if (!analysis) return;
+    if (!result?.payload) return;
+    const analysis = result.payload;
+    const quota = result.quota || _getQuota();
 
     // Mismatch: wrong solution pasted — cache hash so clicking twice won't waste another daily use
     if (analysis.mismatch) {
       _setCachedMismatch(lc, codeHash, analysis.reason);
-      this._showMismatchWarning(lc, analysis.reason, { cached: false });
-      if (window.showToast) window.showToast('⚠️ Wrong solution detected — 1 daily use spent', 'error');
+      this._showMismatchWarning(lc, analysis.reason, { cached: false, quota });
+      if (window.showToast) {
+        window.showToast(`⚠️ Wrong solution detected — 1 review used${_formatQuotaToast(quota)}`, 'error');
+      }
       return;
     }
 
@@ -623,7 +683,7 @@ export const AI = {
 
       // Render immediately for snappy post-generation UX, then persist cleanly in the background
       q.ai_analysis = richPayload;
-      AI.renderFeedback(q.lc_number, richPayload, { isCached: false, scrollIntoView: true });
+      AI.renderFeedback(q.lc_number, richPayload, { isCached: false, scrollIntoView: true, quota });
 
       saveAIAnalysis(q.lc_number, richPayload).then(() => {
         Cache.updateEntry(q.lc_number, {
@@ -634,7 +694,15 @@ export const AI = {
         });
       }).catch(() => {});
     } else {
-      AI.renderFeedback(lc, richPayload, { isCached: false, scrollIntoView: true });
+      AI.renderFeedback(lc, richPayload, { isCached: false, scrollIntoView: true, quota });
+    }
+
+    // Always inform user how many reviews remain after every fresh generation
+    if (window.showToast) {
+      const doneNote = analysis.is_correct_solution === true && q && !q.is_done
+        ? '✅ Solution verified & marked done'
+        : '✨ Code review ready';
+      window.showToast(`${doneNote}${_formatQuotaToast(quota)}`, 'success');
     }
 
     // Auto-mark done if AI confirmed the solution is correct and not already marked
@@ -642,12 +710,11 @@ export const AI = {
       const chkDiv = document.getElementById(`chk-${q.lc_number}`);
       if (chkDiv && !chkDiv.classList.contains('checked')) {
         await toggleCheck(q.lc_number, 0);
-        if (window.showToast) window.showToast('✅ Solution verified — question marked as done!', 'success');
       }
     }
   },
 
-  renderFeedback(lc, feedbackPayload, { isCached = false, scrollIntoView = false } = {}) {
+  renderFeedback(lc, feedbackPayload, { isCached = false, scrollIntoView = false, quota = null } = {}) {
     if (!feedbackPayload) return;
 
     let data = null;
@@ -678,7 +745,7 @@ export const AI = {
     const contentDiv = document.getElementById(`ai-fb-content-${lc}`);
     if (contentDiv) {
       contentDiv.innerHTML = isRich
-        ? buildAIReviewHTML(lc, data, { isCached })
+        ? buildAIReviewHTML(lc, data, { isCached, quota })
         : `<div class="ai-fb-box"><strong>🤖 Approach & Edge Cases:</strong> ${esc(feedbackPayload)}</div>`;
 
       // If screen is smaller than 1400px and we are actively rendering feedback, pop the modal

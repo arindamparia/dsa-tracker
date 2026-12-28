@@ -84,8 +84,20 @@ export async function handleAnalyzeCode(request, env, ctx, headers) {
     if (action === "analyze") {
       if (!code) return jsonResponse({ error: "Code is required for analysis" }, 400, headers);
 
-      const blocked = await aiGate(env, sql, userEmail, headers, { fnName: "analyze_code" });
+      const quota = {};
+      const blocked = await aiGate(env, sql, userEmail, headers, { fnName: "analyze_code", quotaOut: quota });
       if (blocked) return blocked;
+
+      const withRefundedQuota = async () => {
+        const newUsed = await refundDailyUse(sql, userEmail);
+        if (quota.unlimited || typeof newUsed !== "number" || quota.limit == null) return quota;
+        return {
+          unlimited: false,
+          used: newUsed,
+          limit: quota.limit,
+          remaining: Math.max(0, quota.limit - newUsed),
+        };
+      };
 
       // Single combined LLM call: checks problem match + full code analysis in 1 round-trip
       // (2× faster and half the tokens/rate-limit pressure vs two sequential calls).
@@ -145,19 +157,19 @@ Scoring guide for code_style integers:
         });
       } catch (err) {
         console.error(JSON.stringify({ level: "error", message: "analyze-code AI error", status: err.status, provider: err.provider, model: err.model, error: err.message }));
-        await refundDailyUse(sql, userEmail);
+        await withRefundedQuota();
         return aiFailure(err, headers);
       }
 
       if (!response.ok) {
-        await refundDailyUse(sql, userEmail);
+        await withRefundedQuota();
         return jsonResponse({ error: "AI service returned an error. Please try again." }, 502, headers);
       }
 
       const data = await response.json();
       const content = data?.choices?.[0]?.message?.content;
       if (!content) {
-        await refundDailyUse(sql, userEmail);
+        await withRefundedQuota();
         return jsonResponse({ error: "Unexpected response from AI service." }, 502, headers);
       }
 
@@ -167,6 +179,7 @@ Scoring guide for code_style integers:
           return jsonResponse(
             {
               ok: true,
+              quota,
               data: {
                 mismatch: true,
                 reason: parsed.reason || "The code does not appear to solve this problem.",
@@ -177,20 +190,21 @@ Scoring guide for code_style integers:
           );
         }
         if (parsed.not_found) {
-          await refundDailyUse(sql, userEmail);
+          const refundedQuota = await withRefundedQuota();
           return jsonResponse(
             {
               ok: false,
               error: "NO_SOLUTION",
               message: "We can't analyze this question right now, sorry! Try a different problem.",
+              quota: refundedQuota,
             },
             404,
             headers
           );
         }
-        return jsonResponse({ ok: true, data: parsed }, 200, headers);
+        return jsonResponse({ ok: true, quota, data: parsed }, 200, headers);
       } catch {
-        await refundDailyUse(sql, userEmail);
+        await withRefundedQuota();
         return jsonResponse({ error: "AI returned malformed data. Please try again." }, 502, headers);
       }
     }
