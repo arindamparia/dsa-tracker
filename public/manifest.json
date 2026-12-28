@@ -1,7 +1,7 @@
 {
-  "name": "AlgoTracker - DSA Mastery by Arindam Paria",
+  "name": "AlgoTracker — Striver SDE, NeetCode 150 & AI DSA Tracker",
   "short_name": "AlgoTracker",
-  "description": "Master Data Structures and Algorithms with AlgoTracker. Features timed mock interviews, company prep mode, spaced-repetition review queue, focus sessions with ambient audio, and section mastery charts. Built by Arindam Paria.",
+  "description": "Master Data Structures and Algorithms with multiple top question sets in one place — 555+ problems across Striver SDE Sheet, NeetCode 150, and Blind 75, with AI code reviews, Ghost Replay, company prep mode, and spaced repetition.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
