@@ -1,7 +1,7 @@
 import { lsSet, lsGet, lsRemove } from './storage.js';
 
-const KEY    = 'dsa_questions';
-const TS_KEY = 'dsa_cache_ts';
+const KEY    = 'dsa_questions_v2';
+const TS_KEY = 'dsa_cache_ts_v2';
 const TTL    = 30 * 24 * 60 * 60 * 1000;
 
 const PROGRESS_TS_KEY = 'dsa_progress_ts';

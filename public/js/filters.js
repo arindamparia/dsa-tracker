@@ -22,7 +22,7 @@ export function applyFiltersToSection(si) {
   const sec      = sections[si];
   if (!sec) return;
 
-  const isFiltered = search || state.diffFilter !== 'all' || state.statusFilter !== 'all' || state.companyFilter !== null;
+  const isFiltered = search || state.diffFilter !== 'all' || state.statusFilter !== 'all' || state.sheetFilter !== 'all' || state.companyFilter !== null;
   let visibleCount = 0;
   const total = sec.questions.length;
 
@@ -32,6 +32,7 @@ export function applyFiltersToSection(si) {
     if (state.statusFilter === 'done'   && !q.is_done)      show = false;
     if (state.statusFilter === 'undone' &&  q.is_done)      show = false;
     if (state.statusFilter === 'review' && !q.needs_review) show = false;
+    if (state.sheetFilter !== 'all' && !(q.tags || []).includes(state.sheetFilter)) show = false;
     if (state.companyFilter !== null) {
       if (!(q.companies_asked || []).includes(state.companyFilter)) show = false;
     }
@@ -173,6 +174,57 @@ export function setDiffFilter(f) {
 }
 window.setDiffFilter = setDiffFilter;
 
+export function updateSheetCounts() {
+  const qs = state.questions || [];
+  const countOf = (tag) => qs.filter(q => (q.tags || []).includes(tag)).length;
+  const setTxt = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n ? `(${n})` : ''; };
+  setTxt('scnt-all', qs.length);
+  setTxt('scnt-neetcode', countOf('NeetCode 150'));
+  setTxt('scnt-striver', countOf('Striver SDE'));
+  setTxt('scnt-blind', countOf('Blind 75'));
+}
+window.updateSheetCounts = updateSheetCounts;
+
+export function updateSheetUI(sheet) {
+  const wrapper = document.getElementById('sheet-dropdown-wrap');
+  if (!wrapper) return;
+  const btn = wrapper.querySelector('.dropdown-btn');
+  const label = document.getElementById('sheet-filter-label');
+
+  if (btn) {
+    btn.className = 'filter-btn dropdown-btn active';
+    if (sheet === 'NeetCode 150') btn.classList.add('sheet-filter-neetcode');
+    else if (sheet === 'Striver SDE') btn.classList.add('sheet-filter-striver');
+    else if (sheet === 'Blind 75') btn.classList.add('sheet-filter-blind');
+  }
+
+  const labels = {
+    'all': 'Sheet: All',
+    'NeetCode 150': '⚡ NeetCode 150',
+    'Striver SDE': '🔥 Striver SDE',
+    'Blind 75': '🎯 Blind 75',
+  };
+  if (label) label.textContent = labels[sheet] || `Sheet: ${sheet}`;
+
+  wrapper.querySelectorAll('.filter-list-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.val === sheet);
+  });
+}
+window.updateSheetUI = updateSheetUI;
+
+export function setSheetFilter(sheet) {
+  const next = sheet || 'all';
+  smoothTransition(() => {
+    state.sheetFilter = next;
+    updateSheetUI(next);
+    const btn = document.getElementById('sheet-filter-btn');
+    if (btn) animate(btn, { scale: [0.93, 1] }, { type: "spring", stiffness: 500, damping: 18 });
+    applyFilters();
+    _closeAllFilterDropdowns();
+  });
+}
+window.setSheetFilter = setSheetFilter;
+
 export function setStatusFilter(f) {
   smoothTransition(() => {
     state.statusFilter = f;
@@ -198,7 +250,7 @@ export function applyFilters(options = {}) {
   const search     = document.getElementById('search').value.toLowerCase().trim();
   document.getElementById('search-clear-btn')?.classList.toggle('hidden', !search);
   const sections   = groupBySections(state.questions);
-  const isFiltered = search || state.diffFilter !== 'all' || state.statusFilter !== 'all' || state.companyFilter !== null;
+  const isFiltered = search || state.diffFilter !== 'all' || state.statusFilter !== 'all' || state.sheetFilter !== 'all' || state.companyFilter !== null;
 
   if (!preserveOpen) {
     document.querySelectorAll('.section').forEach(s => s.classList.add('collapsed'));
@@ -218,6 +270,7 @@ export function applyFilters(options = {}) {
       if (state.statusFilter === 'done'   && !q.is_done) show = false;
       if (state.statusFilter === 'undone' &&  q.is_done) show = false;
       if (state.statusFilter === 'review' && !q.needs_review) show = false;
+      if (state.sheetFilter !== 'all' && !(q.tags || []).includes(state.sheetFilter)) show = false;
       if (state.companyFilter !== null) {
         if (!(q.companies_asked || []).includes(state.companyFilter)) show = false;
       }
@@ -285,6 +338,7 @@ export function pickRandom() {
   document.getElementById('search-clear-btn')?.classList.add('hidden');
   state.diffFilter   = 'all';
   state.statusFilter = 'all';
+  state.sheetFilter  = 'all';
   state.companyFilter = null;
   const diffSelect = document.getElementById('diff-select');
   if (diffSelect) {
@@ -298,6 +352,7 @@ export function pickRandom() {
   }
   if (window.updateDiffUI) window.updateDiffUI('all');
   if (window.updateStatusUI) window.updateStatusUI('all');
+  if (window.updateSheetUI) window.updateSheetUI('all');
   const cfLabel = document.getElementById('company-filter-label');
   if (cfLabel) cfLabel.textContent = '🏢 Company';
   document.getElementById('company-filter-btn')?.classList.remove('active');

@@ -2,6 +2,7 @@ export const state = {
   questions:       [],
   diffFilter:      'all',
   statusFilter:    'all',
+  sheetFilter:     'all',
   saveTimers:      {},
   notesTimers:     {},
   inflightSaves:   {},

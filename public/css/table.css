@@ -58,6 +58,29 @@ body.notes-hidden.solution-hidden td.spacer-cell, body.notes-hidden.solution-hid
 
 .topic-tag { display: inline-block; background: var(--surface3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 7px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-muted); letter-spacing: 0.03em; }
 .tag-pill  { display: inline-block; background: rgba(var(--accent-rgb),0.1); border: 1px solid rgba(var(--accent-rgb),0.2); border-radius: 4px; padding: 1px 6px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--accent); margin: 2px 2px 0 0; }
+.sheet-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.12s, filter 0.15s;
+  vertical-align: middle;
+}
+.sheet-pill:hover { transform: translateY(-1px); filter: brightness(1.12); }
+.sheet-pill--neetcode { background: rgba(6, 214, 160, 0.12); color: var(--easy); border-color: rgba(6, 214, 160, 0.35); }
+.sheet-pill--striver  { background: rgba(255, 159, 28, 0.13); color: #ff9f1c; border-color: rgba(255, 159, 28, 0.38); }
+.sheet-pill--blind    { background: rgba(var(--accent-rgb), 0.14); color: var(--accent-light); border-color: rgba(var(--accent-rgb), 0.38); }
+.filter-count { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-muted); padding-left: 10px; }
+#sheet-dropdown .filter-list-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+#sheet-filter-btn.sheet-filter-neetcode { border-color: var(--easy) !important; color: var(--easy) !important; background: rgba(6, 214, 160, 0.1) !important; }
+#sheet-filter-btn.sheet-filter-striver  { border-color: #ff9f1c !important; color: #ff9f1c !important; background: rgba(255, 159, 28, 0.1) !important; }
+#sheet-filter-btn.sheet-filter-blind    { border-color: var(--accent) !important; color: var(--accent-light) !important; background: rgba(var(--accent-rgb), 0.12) !important; }
 .platform-tag { display: inline-block; border-radius: 4px; padding: 2px 6px; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-left: 6px; vertical-align: baseline; }
 .platform-tag.leetcode { background: rgba(255, 159, 28, 0.15); color: #ff9f1c; border: 1px solid rgba(255, 159, 28, 0.3); }
 .platform-tag.codeforces { background: rgba(59, 130, 246, 0.15); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.3); }

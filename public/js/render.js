@@ -1,7 +1,7 @@
 import { state } from './state.js';
 import { groupBySections, smoothTransition } from './utils.js';
 import { updateStats } from './stats.js';
-import { applyFilters, applyFiltersToSection } from './filters.js';
+import { applyFilters, applyFiltersToSection, updateSheetCounts } from './filters.js';
 import { animate, stagger } from './motion.js';
 
 function escapeHtml(str) {
@@ -157,6 +157,7 @@ export function render() {
 
   updateStats();
   populateSectionDropdown();
+  updateSheetCounts();
   applyFilters();
 }
 
@@ -174,8 +175,16 @@ export function buildRow(q, si) {
     if (new Date(q.solved_at).toDateString() === today) tr.classList.add('solved-today');
   }
 
+  const SHEET_TAGS = new Set(['NeetCode 150', 'Striver SDE', 'Blind 75']);
   const tags     = Array.isArray(q.tags) ? q.tags : [];
-  const tagHtml  = tags.map(t => `<span class="tag-pill">${escapeHtml(t)}</span>`).join('');
+  const sheetTags = tags.filter(t => SHEET_TAGS.has(t));
+  const algoTags  = tags.filter(t => !SHEET_TAGS.has(t));
+  const sheetHtml = sheetTags.map(t => {
+    const cls = t === 'NeetCode 150' ? 'sheet-pill--neetcode' : t === 'Striver SDE' ? 'sheet-pill--striver' : 'sheet-pill--blind';
+    const escT = escapeHtml(t);
+    return `<button type="button" class="sheet-pill ${cls}" onclick="setSheetFilter('${escT}')" title="Filter by ${escT}">${escT}</button>`;
+  }).join('');
+  const tagHtml  = algoTags.map(t => `<span class="tag-pill">${escapeHtml(t)}</span>`).join('');
 
   const COMPANY_VISIBLE = 4;
   const companiesRaw = Array.isArray(q.companies_asked) ? q.companies_asked : [];
@@ -237,7 +246,7 @@ export function buildRow(q, si) {
     <td class="prob-name">
       <span class="review-star ${q.needs_review ? 'active' : ''}" onclick="toggleReview(${q.lc_number}, this)" title="Needs Review">★</span>
       <a href="${safeUrl}" target="_blank" rel="noopener" style="display:inline-block">${safeName}</a>${todayBadge}
-      <span class="topic-tag">${safeTopic}</span> ${platformHtml}
+      <span class="topic-tag">${safeTopic}</span> ${platformHtml} ${sheetHtml}
       <button class="similar-btn" id="sim-btn-${q.lc_number}" onclick="SimilarProblems.toggle(${q.lc_number})" title="Find similar unsolved problems">Similar →</button>
       <button class="similar-btn" onclick="QuestionSpotlight.copyLink(${q.lc_number})" title="Copy shareable link">🔗 Share</button>
       <button class="ai-btn ai-hint-btn" id="ai-hint-btn-${q.lc_number}" onclick="AI.getHint(${q.lc_number})" title="Get a small hint">💡 Hint</button>

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@300;400;700&display=swap" rel="stylesheet">
-<meta name="description" content="Master Data Structures & Algorithms with AlgoTracker by Arindam Paria. The ultimate DSA practice platform featuring AI-powered Socratic mock interviews, live Ghost Replay solutions, CP-algorithms, company-specific coding interview prep, and spaced repetition tracking. Crack your LeetCode, Blind 75, and system design interviews." />
+<meta name="description" content="Master Data Structures & Algorithms with AlgoTracker by Arindam Paria. Multiple top question sets in one place — 555+ problems across Striver SDE Sheet, NeetCode 150, Blind 75, Codeforces, AtCoder & CSES — with AI code reviews, Ghost Replay, Socratic mock interviews, 527+ company prep, and spaced repetition." />
 <meta name="theme-color" content="#7c6af7" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -19,7 +19,7 @@
 
 <!-- Standard SEO Meta Tags -->
 <link rel="canonical" href="https://algotracker.xyz/" />
-<meta name="keywords" content="Arindam Paria, Algo Tracker, AlgoTracker, DSA, Data Structures, Algorithms, Coding Interview, LeetCode, Programming Practice, C++, Java, Python, Blind75, NeetCode, System Design, CP-Algorithms, Competitive Programming, Socratic Mock Interview, AI Code Tutor, Software Engineer Prep, Spaced Repetition" />
+<meta name="keywords" content="Arindam Paria, Algo Tracker, AlgoTracker, Striver SDE Sheet, Striver A2Z, NeetCode 150, Blind 75, DSA, Data Structures, Algorithms, Coding Interview, LeetCode, Programming Practice, C++, Java, Python, CP-Algorithms, Competitive Programming, Socratic Mock Interview, AI Code Tutor, Spaced Repetition" />
 <meta name="author" content="Arindam Paria" />
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 
@@ -85,6 +85,8 @@
         "priceCurrency": "USD"
       },
       "featureList": [
+        "Multiple question sets in one place: Striver SDE Sheet, NeetCode 150, Blind 75 & Competitive Programming (555+ problems)",
+        "Top Sheet Filter & clickable sheet badges with zero duplicate progress",
         "Ghost Replay — Watch AI solve Hard problems live in your chosen language",
         "Socratic Mock Interview with Snowy — AI interviews you, never gives away the answer",
         "Auto-marks problems complete when AI confirms your solution is correct",
@@ -582,6 +584,23 @@ html:has(#page-loader){overflow:hidden}
             <div class="filter-list-item done-item" data-val="done" onclick="setStatusFilter('done')">✓ Done</div>
             <div class="filter-list-item undone-item" data-val="undone" onclick="setStatusFilter('undone')">◻ Undone</div>
             <div class="filter-list-item review-item" data-val="review" onclick="setStatusFilter('review')">★ Review</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Question Sheet filter dropdown (Striver, NeetCode, Blind 75) -->
+    <div class="filter-group">
+      <div class="filter-dropdown-wrap" id="sheet-dropdown-wrap">
+        <button class="filter-btn dropdown-btn active" id="sheet-filter-btn" onclick="toggleCustomDropdown('sheet-dropdown')" title="Filter by curated question set (Striver SDE, NeetCode 150, Blind 75)">
+          <span id="sheet-filter-label">Sheet: All</span>
+        </button>
+        <div class="filter-dropdown" id="sheet-dropdown">
+          <div class="filter-list">
+            <div class="filter-list-item active" data-val="all" onclick="setSheetFilter('all')">All Sheets <span class="filter-count" id="scnt-all"></span></div>
+            <div class="filter-list-item sheet-neetcode" data-val="NeetCode 150" onclick="setSheetFilter('NeetCode 150')">⚡ NeetCode 150 <span class="filter-count" id="scnt-neetcode"></span></div>
+            <div class="filter-list-item sheet-striver" data-val="Striver SDE" onclick="setSheetFilter('Striver SDE')">🔥 Striver SDE <span class="filter-count" id="scnt-striver"></span></div>
+            <div class="filter-list-item sheet-blind" data-val="Blind 75" onclick="setSheetFilter('Blind 75')">🎯 Blind 75 <span class="filter-count" id="scnt-blind"></span></div>
           </div>
         </div>
       </div>

@@ -49,7 +49,9 @@ function resetFiltersForJump() {
   document.getElementById('search-clear-btn')?.classList.add('hidden');
   state.diffFilter = 'all';
   state.statusFilter = 'all';
+  state.sheetFilter = 'all';
   state.companyFilter = null;
+  if (window.updateSheetUI) window.updateSheetUI('all');
   const diffSelect = document.getElementById('diff-select');
   if (diffSelect) {
     diffSelect.value = 'all';
