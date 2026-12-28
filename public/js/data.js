@@ -46,6 +46,26 @@ function applyUserProfile(data) {
   state.imageUrl         = data.image_url         ?? null;
   state.aiAccess         = data.ai_access         ?? true;
   state.aiDailyLimit     = data.ai_daily_limit    ?? 4;
+
+  // Keep cached daily quota badge in sync when a user is upgraded/downgraded live
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    const saved = JSON.parse(localStorage.getItem('dsa_ai_quota_v1') || 'null');
+    if (saved && saved.day === day) {
+      if (state.userRole === 'ADMIN') {
+        const next = { day, unlimited: true, used: saved.used || 0, limit: null, remaining: null };
+        state.aiQuota = next;
+        localStorage.setItem('dsa_ai_quota_v1', JSON.stringify(next));
+      } else {
+        const base = Number(state.aiDailyLimit) || 4;
+        const limit = state.isSubscribed && base < 10 ? 10 : base;
+        const used = Math.max(0, Number(saved.used || 0));
+        const next = { day, unlimited: false, used, limit, remaining: Math.max(0, limit - used) };
+        state.aiQuota = next;
+        localStorage.setItem('dsa_ai_quota_v1', JSON.stringify(next));
+      }
+    }
+  } catch {}
 }
 
 let _lastUserSyncMs = 0;

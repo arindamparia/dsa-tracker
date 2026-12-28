@@ -218,7 +218,10 @@ export async function handleAdminUsers(request, url, env, ctx, headers) {
         if (action === "set_subscribed") {
           [updated] = value
             ? await sql`
-                UPDATE users SET is_subscribed = true, ai_access = true
+                UPDATE users
+                SET is_subscribed = true,
+                    ai_access = true,
+                    ai_daily_limit = GREATEST(COALESCE(ai_daily_limit, 4), 10)
                 WHERE email = ${safeEmail}
                 RETURNING email, COALESCE(NULLIF(TRIM(clerk_name), ''), NULLIF(TRIM(name), ''), '') AS name,
                           role, is_subscribed, ai_access, ai_daily_limit,
@@ -227,7 +230,9 @@ export async function handleAdminUsers(request, url, env, ctx, headers) {
                           image_url, last_active, created_at
               `
             : await sql`
-                UPDATE users SET is_subscribed = false
+                UPDATE users
+                SET is_subscribed = false,
+                    ai_daily_limit = CASE WHEN COALESCE(ai_daily_limit, 4) = 10 THEN 4 ELSE COALESCE(ai_daily_limit, 4) END
                 WHERE email = ${safeEmail}
                 RETURNING email, COALESCE(NULLIF(TRIM(clerk_name), ''), NULLIF(TRIM(name), ''), '') AS name,
                           role, is_subscribed, ai_access, ai_daily_limit,
@@ -266,7 +271,11 @@ export async function handleAdminUsers(request, url, env, ctx, headers) {
         } else if (action === "set_role") {
           [updated] = value === "ADMIN"
             ? await sql`
-                UPDATE users SET role = 'ADMIN', is_subscribed = true, ai_access = true
+                UPDATE users
+                SET role = 'ADMIN',
+                    is_subscribed = true,
+                    ai_access = true,
+                    ai_daily_limit = GREATEST(COALESCE(ai_daily_limit, 4), 10)
                 WHERE email = ${safeEmail}
                 RETURNING email, COALESCE(NULLIF(TRIM(clerk_name), ''), NULLIF(TRIM(name), ''), '') AS name,
                           role, is_subscribed, ai_access, ai_daily_limit,
