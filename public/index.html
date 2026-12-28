@@ -228,6 +228,13 @@ html:has(#page-loader){overflow:hidden}
 <!-- smart-queue.css deferred — card is injected dynamically, never visible on load -->
 <link rel="preload" as="style" href="css/pwa.css"        onload="this.onload=null;this.rel='stylesheet'" />
 <!-- Feature CSS is loaded dynamically after first render (saves ~80KB from critical path) -->
+<script type="text/javascript">
+    (function(c,l,a,r,i,t,y){
+        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+    })(window, document, "clarity", "script", "zzzhoqfwma");
+</script>
 </head>
 <body class="tags-hidden topic-hidden">
 <div id="page-loader" aria-hidden="true">
