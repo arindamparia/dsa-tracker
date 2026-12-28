@@ -286,6 +286,27 @@
 @keyframes ghost-spin-reverse { 0% { transform: rotate(360deg); } 100% { transform: rotate(0deg); } }
 .ghost-loading-text { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #888; }
 
+.ghost-error-panel {
+  position: absolute; inset: 0; background: #0d0d10; z-index: 25;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 32px 24px; text-align: center;
+}
+.ghost-error-panel.hidden { display: none; }
+.ghost-error-icon { font-size: 36px; line-height: 1; }
+.ghost-error-title { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 700; color: #f4f4fa; }
+.ghost-error-msg { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #a1a1aa; max-width: 440px; line-height: 1.6; }
+.ghost-error-actions { display: flex; gap: 10px; margin-top: 8px; }
+.ghost-error-btn {
+  padding: 8px 18px; border-radius: 8px; font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.18s;
+  border: 1px solid rgba(124,106,247,0.45); background: rgba(124,106,247,0.18); color: #e0d9ff;
+}
+.ghost-error-btn:hover { background: rgba(124,106,247,0.32); }
+.ghost-error-btn--ghost {
+  border-color: rgba(255,255,255,0.16); background: transparent; color: #a1a1aa;
+}
+.ghost-error-btn--ghost:hover { border-color: rgba(255,255,255,0.35); color: #fff; background: rgba(255,255,255,0.04); }
+
 @media (max-width: 768px) {
   .ai-btn.ghost-btn {
     display: none !important;

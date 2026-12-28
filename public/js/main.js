@@ -125,6 +125,8 @@ document.addEventListener('keydown', e => {
   const inInput = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable;
 
   if (e.key === 'Escape') {
+    window.GhostEngine?.close();
+    AI.closeReviewModal();
     AdminPanel.close();
     FeedbackModal.close();
     ViewFeedbackModal.close();

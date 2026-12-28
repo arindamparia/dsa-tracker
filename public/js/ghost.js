@@ -2,6 +2,15 @@ import { showToast } from './toast.js';
 import { lockScroll, unlockScroll } from './utils.js';
 import { lsSet, lsGet } from './storage.js';
 
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export const GhostEngine = {
   UI: null,
   state: {
@@ -54,6 +63,16 @@ export const GhostEngine = {
                 <div class="ghost-loading-text" style="text-align: center;">
                   Summoning optimal ghost...<br/>
                   <span style="font-size: 0.85em; color: var(--text-muted); font-weight: normal; margin-top: 8px; display: inline-block;">This AI generation takes a minute. Grab a cup of coffee! ☕</span>
+                </div>
+              </div>
+
+              <div id="ghost-error-panel" class="ghost-error-panel hidden">
+                <div class="ghost-error-icon" id="ghost-error-icon">⚠️</div>
+                <div class="ghost-error-title" id="ghost-error-title">Couldn't summon Ghost Replay</div>
+                <div class="ghost-error-msg" id="ghost-error-msg">Something went wrong while generating the solution.</div>
+                <div class="ghost-error-actions">
+                  <button class="ghost-error-btn" id="ghost-retry-btn" onclick="GhostEngine.retry()">↻ Try Again</button>
+                  <button class="ghost-error-btn ghost-error-btn--ghost" onclick="GhostEngine.close()">Close</button>
                 </div>
               </div>
               
@@ -124,6 +143,11 @@ export const GhostEngine = {
       langBadge: document.getElementById('ghost-lang-badge'),
       langPicker: document.getElementById('ghost-lang-picker'),
       loading: document.getElementById('ghost-loading'),
+      errorPanel: document.getElementById('ghost-error-panel'),
+      errorIcon: document.getElementById('ghost-error-icon'),
+      errorTitle: document.getElementById('ghost-error-title'),
+      errorMsg: document.getElementById('ghost-error-msg'),
+      retryBtn: document.getElementById('ghost-retry-btn'),
       output: document.getElementById('ghost-code-output'),
       codeContent: document.getElementById('ghost-code-container'),
       naivePanel: document.getElementById('ghost-naive-panel'),
@@ -173,9 +197,35 @@ export const GhostEngine = {
     if (e.target === this.UI.overlay) this.close();
   },
 
+  _showError(message, { title = "Couldn't summon Ghost Replay", icon = '⚠️', canRetry = true } = {}) {
+    this.stopLoadingAnimation();
+    this.UI.loading?.classList.add('hidden');
+    this.UI.langPicker?.classList.add('hidden');
+    if (this.UI.errorIcon) this.UI.errorIcon.textContent = icon;
+    if (this.UI.errorTitle) this.UI.errorTitle.textContent = title;
+    if (this.UI.errorMsg) this.UI.errorMsg.textContent = message || 'Please try again in a moment.';
+    if (this.UI.retryBtn) this.UI.retryBtn.style.display = canRetry ? '' : 'none';
+    this.UI.errorPanel?.classList.remove('hidden');
+    this.setControlsEnabled(false);
+  },
+
+  _hideError() {
+    this.UI.errorPanel?.classList.add('hidden');
+  },
+
+  async retry() {
+    const args = this._lastSummon;
+    if (!args) return;
+    this._hideError();
+    await this._doSummon(args.lcNumber, args.title, args.language, args.platform, args.difficulty);
+  },
+
   close() {
+    if (!this.UI?.overlay?.classList.contains('open')) return;
     this.UI.overlay.classList.remove('open');
     this.stopPlayback();
+    this.stopLoadingAnimation();
+    this._hideError();
     this.UI.langPicker?.classList.add('hidden');
     this._pendingSummon = null;
     if (this._pollAbort) {
@@ -188,16 +238,18 @@ export const GhostEngine = {
   async summon(lcNumber, title, language = null, platform = 'LeetCode', difficulty = 'Medium') {
     this.init();
     lockScroll();
+    this._hideError();
     this.UI.overlay.classList.add('open');
     this.UI.title.textContent = '- ' + title;
     this.UI.langBadge.style.display = 'none';
     this.UI.output.textContent = '';
     this.UI.mentorChat.innerHTML = '<div style="text-align: center; color: var(--text-muted); font-size: 13px; margin-top: 20px;">Waiting for the optimal solution... Once it\'s ready, you can ask me questions about the logic!</div>';
     this.UI.chatActions.style.display = 'none';
+    this.UI.chatInputArea.style.display = 'none';
     this.UI.intuitionPanel.classList.add('hidden');
     if (this.UI.naivePanel) this.UI.naivePanel.classList.add('hidden');
     if (this.UI.dryRunPanel) this.UI.dryRunPanel.classList.add('hidden');
-    this.state = { isPlaying: false, speed: 1, code: '', charIndex: 0, currentLine: 1, chatHistory: [], problemTitle: title, ghostContext: null };
+    this.state = { isPlaying: false, speed: 1, code: '', charIndex: 0, currentLine: 1, chatHistory: [], problemTitle: title, lcNumber, ghostContext: null };
     this.updateControls();
 
     if (!language) {
@@ -226,6 +278,8 @@ export const GhostEngine = {
   },
 
   async _doSummon(lcNumber, title, language, platform, difficulty) {
+    this._lastSummon = { lcNumber, title, language, platform, difficulty };
+    this._hideError();
     this.UI.langBadge.textContent = language.toUpperCase();
     this.UI.langBadge.style.display = 'inline-block';
     this.UI.loading.classList.remove('hidden');
@@ -242,13 +296,13 @@ export const GhostEngine = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lcNumber, title, language, platform, difficulty })
       });
-      let data = await res.json();
+      let data = await res.json().catch(() => ({}));
 
       if (data?.error === 'NO_SOLUTION') {
-        this.stopLoadingAnimation();
-        this.setControlsEnabled(true);
-        this.close();
-        showToast(data.message || "Ghost Engine has no solution for this problem yet. Try a different problem!", 'info');
+        this._showError(
+          data.message || "Ghost Engine doesn't have a verified solution for this problem yet. Try a different problem!",
+          { title: 'No Verified Solution Yet', icon: '🔍', canRetry: false }
+        );
         return;
       }
 
@@ -264,17 +318,17 @@ export const GhostEngine = {
         if (!result) return; // modal closed while waiting
 
         if (result.status === 'NO_SOLUTION') {
-          this.stopLoadingAnimation();
-          this.setControlsEnabled(true);
-          this.close();
-          showToast(result.message || "Ghost Engine has no solution for this problem yet. Try a different problem!", 'info');
+          this._showError(
+            result.message || "Ghost Engine doesn't have a verified solution for this problem yet. Try a different problem!",
+            { title: 'No Verified Solution Yet', icon: '🔍', canRetry: false }
+          );
           return;
         }
         data = result.data;
       }
 
       if (!data.data || !data.data.optimal_code) {
-         throw new Error("Invalid response from Ghost Engine");
+        throw new Error("Invalid response from Ghost Engine");
       }
 
       this.state.code = (data.data.optimal_code || '').trimStart();
@@ -286,6 +340,11 @@ export const GhostEngine = {
       const cache = lsGet('dsa_ghost_history', {});
       this.state.chatHistory = cache[lcNumber] || [];
 
+      // Replace the "Waiting..." placeholder with a ready prompt (or restored history)
+      this.UI.mentorChat.innerHTML = this.state.chatHistory.length > 0
+        ? ''
+        : '<div style="text-align: center; color: var(--text-muted); font-size: 13px; margin-top: 12px;">Ghost ready! Ask Snowy anything about the intuition, complexity, or edge cases.</div>';
+
       // Restore chat UI if history exists
       for (const msg of this.state.chatHistory) {
         const div = document.createElement('div');
@@ -294,9 +353,9 @@ export const GhostEngine = {
         div.style.fontFamily = "'Kalam', cursive";
         div.style.lineHeight = '1.4';
         if (msg.role === 'assistant') {
-          div.innerHTML = `<strong><img src="https://res.cloudinary.com/dnju7wfma/image/upload/v1779431231/snowy_shuw2h.jpg" style="width:20px; height:20px; border-radius:50%; vertical-align:middle; margin-right:4px; background:white; padding:2px; box-sizing:border-box;"> Snowy:</strong> <span>${msg.content}</span>`;
+          div.innerHTML = `<strong><img src="https://res.cloudinary.com/dnju7wfma/image/upload/v1779431231/snowy_shuw2h.jpg" style="width:20px; height:20px; border-radius:50%; vertical-align:middle; margin-right:4px; background:white; padding:2px; box-sizing:border-box;"> Snowy:</strong> <span>${esc(msg.content)}</span>`;
         } else {
-          div.innerHTML = `<strong>You:</strong> <span>${msg.content}</span>`;
+          div.innerHTML = `<strong>You:</strong> <span>${esc(msg.content)}</span>`;
         }
         this.UI.mentorChat.appendChild(div);
       }
@@ -325,7 +384,7 @@ export const GhostEngine = {
           div.style.background = "rgba(0,0,0,0.2)";
           div.style.borderRadius = "6px";
           div.style.borderLeft = "3px solid #0fb9b1";
-          div.innerHTML = `<strong style="color: #0fb9b1;">[Step ${step.step}] ${step.variable_state}</strong><br><span style="opacity:0.85; font-size:0.9em; line-height: 1.4; display: inline-block; margin-top: 4px;">${step.description}</span>`;
+          div.innerHTML = `<strong style="color: #0fb9b1;">[Step ${esc(step.step)}] ${esc(step.variable_state)}</strong><br><span style="opacity:0.85; font-size:0.9em; line-height: 1.4; display: inline-block; margin-top: 4px;">${esc(step.description)}</span>`;
           this.UI.dryRunSteps.appendChild(div);
         });
         this.UI.dryRunPanel.classList.remove('hidden');
@@ -336,10 +395,9 @@ export const GhostEngine = {
       this.setControlsEnabled(true);
       this.play();
     } catch (err) {
-      this.stopLoadingAnimation();
-      this.setControlsEnabled(true);
-      this.close();
-      showToast(err.message, 'error');
+      // Keep the modal open with a clear error + Retry button instead of closing silently!
+      this._showError(err?.message || "Ghost Engine couldn't generate this replay right now.");
+      showToast(err?.message || 'Ghost Replay failed', 'error');
     }
   },
 
@@ -528,10 +586,6 @@ export const GhostEngine = {
       this.state.charIndex = 0;
       this.UI.output.parentElement.classList.remove('interactive');
       this.UI.output.textContent = '';
-      this.UI.mentorChat.innerHTML = '<div style="text-align: center; color: var(--text-muted); font-size: 13px; margin-top: 20px;">Waiting for the optimal solution... Once it\'s ready, you can ask me questions about the logic!</div>';
-      this.UI.chatActions.style.display = 'none';
-      this.UI.chatInputArea.style.display = 'flex';
-      this.state.chatHistory = [];
     }
     this.state.isPlaying ? this.pause() : this.play();
   },
@@ -551,7 +605,7 @@ export const GhostEngine = {
     userMsg.style.fontFamily = "'Kalam', cursive";
     userMsg.style.lineHeight = '1.4';
     userMsg.style.marginLeft = '20px';
-    userMsg.innerHTML = `<strong>You:</strong><br>${text}`;
+    userMsg.innerHTML = `<strong>You:</strong><br>${esc(text)}`;
     this.UI.mentorChat.appendChild(userMsg);
     this.UI.mentorChat.scrollTop = this.UI.mentorChat.scrollHeight;
     
@@ -573,14 +627,12 @@ export const GhostEngine = {
     this.UI.chatSend.disabled = true;
     
     try {
-      const token = await window.Clerk.session.getToken();
       const filteredHistory = this.state.chatHistory.filter(m => m.isGenuine !== false).slice(-5);
       
       const response = await fetch('/api/ghost-chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
           problemTitle: this.state.problemTitle,
@@ -593,7 +645,7 @@ export const GhostEngine = {
       if (!response.ok) throw new Error('Failed to get chat response');
       const data = await response.json();
       
-      typingMsg.innerHTML = `<strong><img src="https://res.cloudinary.com/dnju7wfma/image/upload/v1779431231/snowy_shuw2h.jpg" style="width:20px; height:20px; border-radius:50%; vertical-align:middle; margin-right:4px; background:white; padding:2px; box-sizing:border-box;"> Snowy:</strong><br>${data.data.reply}`;
+      typingMsg.innerHTML = `<strong><img src="https://res.cloudinary.com/dnju7wfma/image/upload/v1779431231/snowy_shuw2h.jpg" style="width:20px; height:20px; border-radius:50%; vertical-align:middle; margin-right:4px; background:white; padding:2px; box-sizing:border-box;"> Snowy:</strong><br>${esc(data.data.reply)}`;
       
       if (data.data.isGenuine === false) {
         if (this.state.chatHistory.length > 0 && this.state.chatHistory[this.state.chatHistory.length - 1].role === 'user') {
@@ -693,7 +745,7 @@ export const GhostEngine = {
     this.UI.output.parentElement.classList.add('interactive');
     const lines = this.state.code.split('\n');
     const html = lines.map((lineStr) => {
-        const lineHtml = lineStr.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const lineHtml = esc(lineStr);
         return `<div class="ghost-line-wrapper">${lineHtml || ' '}</div>`;
       }).join('');
     this.UI.output.innerHTML = html;
@@ -713,8 +765,7 @@ export const GhostEngine = {
   },
 
   _saveGhostCache() {
-    if (!this._pendingSummon && !this.state.problemTitle) return;
-    const lcNumber = this._pendingSummon ? this._pendingSummon.lcNumber : (this.state.ghostContext?.lc_number);
+    const lcNumber = this.state.lcNumber ?? this._pendingSummon?.lcNumber ?? this.state.ghostContext?.lc_number;
     if (!lcNumber) return;
     
     const cache = lsGet('dsa_ghost_history', {});

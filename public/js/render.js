@@ -579,7 +579,7 @@ function renderAIAnalysisHTML(lc, payload) {
 
   const contentHtml = isRich
     ? buildAIReviewHTML(lc, data)
-    : `<div class="ai-fb-box"><strong>🤖 Approach &amp; Edge Cases:</strong> ${payload}</div>`;
+    : `<div class="ai-fb-box"><strong>🤖 Approach &amp; Edge Cases:</strong> ${escapeHtml(payload)}</div>`;
 
   return `
     <div class="ai-fb-container" id="ai-fb-container-${lc}">

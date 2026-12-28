@@ -4,6 +4,69 @@ import { HintCache, Cache } from './cache.js';
 import { handleError } from './errors.js';
 import { animate } from './motion.js';
 import { refreshUserSettings } from './data.js';
+import { lockScroll, unlockScroll } from './utils.js';
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function normalizeCodeForHash(code) {
+  return String(code ?? '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+$/g, ''))
+    .join('\n')
+    .trim();
+}
+
+export function computeCodeHash(code) {
+  const norm = normalizeCodeForHash(code);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < norm.length; i++) {
+    const ch = norm.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= ch + i;
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}_${norm.length}`;
+}
+
+const MISMATCH_STORE_KEY = 'dsa_ai_mismatch_cache_v1';
+
+function _getCachedMismatch(lc, codeHash) {
+  try {
+    const map = JSON.parse(sessionStorage.getItem(MISMATCH_STORE_KEY) || '{}');
+    const entry = map[String(lc)];
+    return entry && entry.code_hash === codeHash ? entry.reason : null;
+  } catch {
+    return null;
+  }
+}
+
+function _setCachedMismatch(lc, codeHash, reason) {
+  try {
+    const map = JSON.parse(sessionStorage.getItem(MISMATCH_STORE_KEY) || '{}');
+    map[String(lc)] = { code_hash: codeHash, reason: reason || 'This code does not appear to solve this problem.' };
+    sessionStorage.setItem(MISMATCH_STORE_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+function _clearCachedMismatch(lc) {
+  try {
+    const map = JSON.parse(sessionStorage.getItem(MISMATCH_STORE_KEY) || '{}');
+    if (String(lc) in map) {
+      delete map[String(lc)];
+      sessionStorage.setItem(MISMATCH_STORE_KEY, JSON.stringify(map));
+    }
+  } catch {}
+}
 
 /**
  * Normalizes AI-returned complexity strings to exactly match our accepted option values:
@@ -140,7 +203,7 @@ window.airSwitchTab = function(btn, tab) {
   section.querySelector(`.air-${tab}-panel`).style.display = '';
 };
 
-export function buildAIReviewHTML(_lc, data) {
+export function buildAIReviewHTML(lc, data, { isCached = false } = {}) {
   if (!data) return '';
 
   const ap  = data.approach   || {};
@@ -165,10 +228,12 @@ export function buildAIReviewHTML(_lc, data) {
           <span class="air-chip">✓ Approach</span>
           <span class="air-chip">✓ Efficiency</span>
           ${sty ? '<span class="air-chip">✓ Code Style</span>' : ''}
+          ${isCached ? '<span class="air-chip air-chip--cached" title="Reused because your code has not changed">⚡ Cached</span>' : ''}
         </div>
+        ${lc ? `<button class="air-reanalyze-btn" type="button" onclick="AI.analyze(${Number(lc)}, { force: true })" title="Run a fresh AI analysis even if code is unchanged">↻ Re-analyze</button>` : ''}
       </div>
 
-      ${hasSummary ? `<div class="air-summary">${data.summary}</div>` : ''}
+      ${hasSummary ? `<div class="air-summary">${esc(data.summary)}</div>` : ''}
       <div class="air-divider"></div>
 
       <div class="air-section">
@@ -176,10 +241,10 @@ export function buildAIReviewHTML(_lc, data) {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" fill="currentColor"/></svg>
           Approach
         </div>
-        ${ap.current   ? `<div class="air-row"><span class="air-key">Current:</span><span class="air-val">${ap.current}</span></div>` : ''}
-        ${ap.suggested ? `<div class="air-row"><span class="air-key">Suggested:</span><span class="air-val air-green">${ap.suggested}</span></div>` : ''}
-        ${ap.key_idea  ? `<div class="air-row air-row-wrap"><span class="air-key">Key Idea:</span><span class="air-val">${ap.key_idea}</span></div>` : ''}
-        ${ap.consider  ? `<div class="air-row air-row-wrap"><span class="air-key">Consider:</span><span class="air-val air-dim">${ap.consider}</span></div>` : ''}
+        ${ap.current   ? `<div class="air-row"><span class="air-key">Current:</span><span class="air-val">${esc(ap.current)}</span></div>` : ''}
+        ${ap.suggested ? `<div class="air-row"><span class="air-key">Suggested:</span><span class="air-val air-green">${esc(ap.suggested)}</span></div>` : ''}
+        ${ap.key_idea  ? `<div class="air-row air-row-wrap"><span class="air-key">Key Idea:</span><span class="air-val">${esc(ap.key_idea)}</span></div>` : ''}
+        ${ap.consider  ? `<div class="air-row air-row-wrap"><span class="air-key">Consider:</span><span class="air-val air-dim">${esc(ap.consider)}</span></div>` : ''}
       </div>
       <div class="air-divider"></div>
 
@@ -196,9 +261,9 @@ export function buildAIReviewHTML(_lc, data) {
         <div class="air-tab-panel air-time-panel">
           <div class="air-eff-inner">
             <div class="air-eff-left">
-              <div class="air-row"><span class="air-key">Current:</span><span class="air-cplx">${tc}</span></div>
-              <div class="air-row"><span class="air-key">Optimal:</span><span class="air-cplx air-green">${stc}</span></div>
-              ${timeSugg ? `<div class="air-row air-row-wrap"><span class="air-key">Notes:</span><span class="air-val">${timeSugg}</span></div>` : ''}
+              <div class="air-row"><span class="air-key">Current:</span><span class="air-cplx">${esc(tc)}</span></div>
+              <div class="air-row"><span class="air-key">Optimal:</span><span class="air-cplx air-green">${esc(stc)}</span></div>
+              ${timeSugg ? `<div class="air-row air-row-wrap"><span class="air-key">Notes:</span><span class="air-val">${esc(timeSugg)}</span></div>` : ''}
             </div>
             ${complexityGraph(stc)}
           </div>
@@ -207,9 +272,9 @@ export function buildAIReviewHTML(_lc, data) {
         <div class="air-tab-panel air-space-panel" style="display:none">
           <div class="air-eff-inner">
             <div class="air-eff-left">
-              <div class="air-row"><span class="air-key">Current:</span><span class="air-cplx">${sc}</span></div>
-              <div class="air-row"><span class="air-key">Optimal:</span><span class="air-cplx air-green">${ssc}</span></div>
-              ${spaceSugg ? `<div class="air-row air-row-wrap"><span class="air-key">Notes:</span><span class="air-val">${spaceSugg}</span></div>` : ''}
+              <div class="air-row"><span class="air-key">Current:</span><span class="air-cplx">${esc(sc)}</span></div>
+              <div class="air-row"><span class="air-key">Optimal:</span><span class="air-cplx air-green">${esc(ssc)}</span></div>
+              ${spaceSugg ? `<div class="air-row air-row-wrap"><span class="air-key">Notes:</span><span class="air-val">${esc(spaceSugg)}</span></div>` : ''}
             </div>
             ${complexityGraph(ssc)}
           </div>
@@ -225,7 +290,7 @@ export function buildAIReviewHTML(_lc, data) {
         </div>
         <div class="air-row"><span class="air-key">Readability:</span>${renderStars(sty.readability)}</div>
         <div class="air-row"><span class="air-key">Structure:</span>${renderStars(sty.structure)}</div>
-        ${sty.suggestions ? `<div class="air-row air-row-wrap"><span class="air-key">Suggestions:</span><span class="air-val air-dim">${sty.suggestions}</span></div>` : ''}
+        ${sty.suggestions ? `<div class="air-row air-row-wrap"><span class="air-key">Suggestions:</span><span class="air-val air-dim">${esc(sty.suggestions)}</span></div>` : ''}
       </div>` : ''}
     </div>`;
 }
@@ -235,7 +300,7 @@ export const AI = {
     if (window.showToast) window.showToast('🔒 AI features require a subscription.', 'error');
   },
 
-  _showMismatchWarning(lc, reason) {
+  _showMismatchWarning(lc, reason, { cached = false } = {}) {
     const solWrap = document.querySelector(`#row-${lc} .sol-cell-wrap`);
     if (!solWrap) return;
 
@@ -249,13 +314,34 @@ export const AI = {
       <span style="font-size:18px;flex-shrink:0;line-height:1.2;">⚠️</span>
       <div style="flex:1;min-width:0;">
         <div style="font-size:12px;font-weight:700;color:#ff4757;margin-bottom:3px;letter-spacing:0.02em;">Wrong Solution Detected</div>
-        <div style="font-size:12px;color:var(--text-muted);line-height:1.5;">${reason || 'This code does not appear to solve this problem.'} Please paste your actual solution and try again.</div>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:6px;opacity:0.7;">1 daily analysis used.</div>
+        <div style="font-size:12px;color:var(--text-muted);line-height:1.5;">${esc(reason || 'This code does not appear to solve this problem.')} Please paste your actual solution and try again.</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:6px;opacity:0.7;">${cached ? 'Cached — code hasn’t changed (0 extra daily uses spent).' : '1 daily analysis used.'}</div>
       </div>
       <button onclick="this.closest('[id^=ai-mismatch]').remove()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;padding:0;line-height:1;flex-shrink:0;" title="Dismiss">×</button>
     `;
     solWrap.appendChild(el);
     if (window.animate) animate(el, { opacity: [0, 1], y: [-6, 0] }, { duration: 0.25 });
+  },
+
+  _showLoadingSkeleton(lc) {
+    const solWrap = document.querySelector(`#row-${lc} .sol-cell-wrap`);
+    if (!solWrap) return;
+    document.getElementById(`ai-fb-loading-${lc}`)?.remove();
+    const el = document.createElement('div');
+    el.id = `ai-fb-loading-${lc}`;
+    el.className = 'ai-fb-loading';
+    el.innerHTML = `
+      <div class="ai-fb-loading-label">✨ Analyzing approach, complexity &amp; code quality…</div>
+      <div class="ai-fb-shimmer" style="width:88%"></div>
+      <div class="ai-fb-shimmer" style="width:68%"></div>
+      <div class="ai-fb-shimmer" style="width:78%"></div>
+    `;
+    solWrap.appendChild(el);
+    if (window.animate) animate(el, { opacity: [0, 1], y: [-4, 0] }, { duration: 0.2 });
+  },
+
+  _hideLoadingSkeleton(lc) {
+    document.getElementById(`ai-fb-loading-${lc}`)?.remove();
   },
 
   async fetchAI(action, lc_number, code = '') {
@@ -338,7 +424,7 @@ export const AI = {
     const hintDiv = document.createElement('div');
     hintDiv.id = `ai-hint-box-${lc}`;
     hintDiv.className = 'ai-hint-box';
-    hintDiv.innerHTML = `<strong>💡 AI Hint:</strong> ${hintStr}`;
+    hintDiv.innerHTML = `<strong>💡 AI Hint:</strong> ${esc(hintStr)}`;
     probTd.appendChild(hintDiv);
     animate(hintDiv, { opacity: [0, 1], y: [-8, 0] }, { duration: 0.3 });
   },
@@ -394,7 +480,7 @@ export const AI = {
     }).catch(() => {});
   },
 
-  async analyze(lc) {
+  async analyze(lc, { force = false } = {}) {
     const textarea = document.querySelector(`textarea.sol-box[data-lc="${lc}"]`);
     const code = textarea ? textarea.value.trim() : '';
 
@@ -413,6 +499,52 @@ export const AI = {
       return;
     }
 
+    const q = state.questions.find(x => String(x.lc_number) === String(lc));
+    const codeHash = computeCodeHash(code);
+
+    // ── Unchanged-code smart cache (skips AI call & saves daily quota) ──
+    if (!force && q) {
+      let saved = null;
+      if (q.ai_analysis) {
+        try {
+          const parsed = JSON.parse(q.ai_analysis);
+          if (parsed && parsed.approach && parsed.efficiency) saved = parsed;
+        } catch {}
+      }
+
+      if (saved) {
+        const hashMatches = saved.code_hash && saved.code_hash === codeHash;
+        const legacyUnchanged = !saved.code_hash && textarea?.defaultValue !== undefined &&
+          normalizeCodeForHash(textarea.value) === normalizeCodeForHash(textarea.defaultValue);
+
+        if (hashMatches || legacyUnchanged) {
+          document.getElementById(`ai-mismatch-${lc}`)?.remove();
+          // Backfill code_hash on legacy reviews so future edits/reverts are tracked precisely.
+          if (legacyUnchanged) {
+            const stamped = JSON.stringify({ ...saved, code_hash: codeHash });
+            q.ai_analysis = stamped;
+            saveAIAnalysis(q.lc_number, stamped).catch(() => {});
+          }
+          AI.renderFeedback(q.lc_number, q.ai_analysis, { isCached: true, scrollIntoView: true });
+          if (window.showToast) {
+            window.showToast('⚡ Code unchanged — showing saved review (0 daily uses spent)', 'info');
+          }
+          return;
+        }
+      }
+
+      const cachedMismatchReason = _getCachedMismatch(lc, codeHash);
+      if (cachedMismatchReason) {
+        this._showMismatchWarning(lc, cachedMismatchReason, { cached: true });
+        if (window.showToast) {
+          window.showToast('⚠️ Same code as last check — 0 extra daily uses spent', 'info');
+        }
+        return;
+      }
+    }
+
+    document.getElementById(`ai-mismatch-${lc}`)?.remove();
+
     const analyzeBtn = document.getElementById(`ai-analyze-btn-${lc}`);
     let originalText = '';
     if (analyzeBtn) {
@@ -421,9 +553,11 @@ export const AI = {
       analyzeBtn.innerHTML = '⏳ Analyzing...';
       analyzeBtn.classList.add('loading');
     }
+    this._showLoadingSkeleton(lc);
 
     const analysis = await this.fetchAI('analyze', lc, code);
 
+    this._hideLoadingSkeleton(lc);
     if (analyzeBtn) {
       analyzeBtn.disabled = false;
       analyzeBtn.innerHTML = originalText;
@@ -432,25 +566,27 @@ export const AI = {
 
     if (!analysis) return;
 
-    // Mismatch: wrong solution pasted — show inline warning, do NOT save or render full panel
+    // Mismatch: wrong solution pasted — cache hash so clicking twice won't waste another daily use
     if (analysis.mismatch) {
-      this._showMismatchWarning(lc, analysis.reason);
+      _setCachedMismatch(lc, codeHash, analysis.reason);
+      this._showMismatchWarning(lc, analysis.reason, { cached: false });
       if (window.showToast) window.showToast('⚠️ Wrong solution detected — 1 daily use spent', 'error');
       return;
     }
+
+    _clearCachedMismatch(lc);
 
     // Normalize AI complexity output to our accepted option values before applying
     const timeNorm  = normalizeComplexity(analysis.time_complexity);
     const spaceNorm = normalizeComplexity(analysis.space_complexity);
 
-    // Update UI selects safely by dispatching change logic or directly updating DOM + DB
+    // Update UI selects safely
     const timeSelect = document.querySelector(`select.complexity-select[data-lc="${lc}"][data-type="time"]`);
     const spaceSelect = document.querySelector(`select.complexity-select[data-lc="${lc}"][data-type="space"]`);
 
     let tVal = '', sVal = '';
 
     if (timeSelect && timeNorm !== undefined) {
-      // If we got a custom complexity not present in the native HTML dropdown, we must append it first
       if (timeNorm && !Array.from(timeSelect.options).some(o => o.value === timeNorm)) {
         timeSelect.appendChild(new Option(timeNorm, timeNorm));
       }
@@ -466,45 +602,52 @@ export const AI = {
       sVal = spaceSelect.value;
     }
 
-    // Stringify the payload objects so they can be saved safely into MongoDB/Postgres as Text
+    // Store code_hash right inside the JSON payload so caching works across reloads & devices
     const richPayload = JSON.stringify({
+      code_hash:  codeHash,
       summary:    analysis.summary,
       approach:   analysis.approach,
       efficiency: analysis.efficiency,
       code_style: analysis.code_style,
     });
 
-    const q = state.questions.find(x => x.lc_number === lc);
     if (q) {
-      // Always persist the AI analysis to DB + localStorage immediately after generation
-      const oldReview = (q.ai_analysis || '').trim();
-      if (oldReview !== richPayload.trim()) {
-        await saveAIAnalysis(lc, richPayload.trim());
+      // Cancel any pending debounced solution save and sync solution + complexity + analysis together
+      if (state.saveTimers[q.lc_number]) {
+        clearTimeout(state.saveTimers[q.lc_number]);
+        delete state.saveTimers[q.lc_number];
       }
+      q.solution = textarea ? textarea.value : (q.solution || '');
+      if (tVal) q.time_complexity = tVal;
+      if (sVal) q.space_complexity = sVal;
 
-      // Save complexity selects if they changed
-      const complexityChanged = (q.time_complexity || '') !== tVal || (q.space_complexity || '') !== sVal;
-      if (complexityChanged) {
-        q.time_complexity = tVal;
-        q.space_complexity = sVal;
-        saveComplexity(lc);
-      }
+      // Render immediately for snappy post-generation UX, then persist cleanly in the background
+      q.ai_analysis = richPayload;
+      AI.renderFeedback(q.lc_number, richPayload, { isCached: false, scrollIntoView: true });
+
+      saveAIAnalysis(q.lc_number, richPayload).then(() => {
+        Cache.updateEntry(q.lc_number, {
+          solution: q.solution,
+          time_complexity: q.time_complexity,
+          space_complexity: q.space_complexity,
+          ai_analysis: richPayload,
+        });
+      }).catch(() => {});
+    } else {
+      AI.renderFeedback(lc, richPayload, { isCached: false, scrollIntoView: true });
     }
 
     // Auto-mark done if AI confirmed the solution is correct and not already marked
     if (analysis.is_correct_solution === true && q && !q.is_done) {
-      const chkDiv = document.getElementById(`chk-${lc}`);
+      const chkDiv = document.getElementById(`chk-${q.lc_number}`);
       if (chkDiv && !chkDiv.classList.contains('checked')) {
-        await toggleCheck(lc, 0);
+        await toggleCheck(q.lc_number, 0);
         if (window.showToast) window.showToast('✅ Solution verified — question marked as done!', 'success');
       }
     }
-
-    // Display feedback in an expandable section below the code box
-    AI.renderFeedback(lc, richPayload);
   },
 
-  renderFeedback(lc, feedbackPayload) {
+  renderFeedback(lc, feedbackPayload, { isCached = false, scrollIntoView = false } = {}) {
     if (!feedbackPayload) return;
 
     let data = null;
@@ -535,17 +678,27 @@ export const AI = {
     const contentDiv = document.getElementById(`ai-fb-content-${lc}`);
     if (contentDiv) {
       contentDiv.innerHTML = isRich
-        ? buildAIReviewHTML(lc, data)
-        : `<div class="ai-fb-box"><strong>🤖 Approach & Edge Cases:</strong> ${feedbackPayload}</div>`;
+        ? buildAIReviewHTML(lc, data, { isCached })
+        : `<div class="ai-fb-box"><strong>🤖 Approach & Edge Cases:</strong> ${esc(feedbackPayload)}</div>`;
 
-      // If screen is smaller than 1400px and we are actively rendering feedback (like after analyze code), pop the modal
+      // If screen is smaller than 1400px and we are actively rendering feedback, pop the modal
       if (window.innerWidth < 1400) {
         AI.openReviewModal(contentDiv.innerHTML);
       } else {
         contentDiv.style.display = 'block';
         const animTarget = contentDiv.querySelector('.ai-rich-fb, .ai-fb-box, .air-card');
-        if (animTarget) animate(animTarget, { opacity: [0, 1], y: [-8, 0] }, { duration: 0.3 });
+        if (animTarget) animate(animTarget, { opacity: [0, 1], y: [-8, 0] }, { duration: 0.28, easing: [0.22, 1, 0.36, 1] });
         document.querySelector(`#ai-fb-container-${lc} .ai-fb-toggle`)?.classList.add('open');
+
+        if (scrollIntoView) {
+          requestAnimationFrame(() => {
+            const rect = contentDiv.getBoundingClientRect();
+            const outOfView = rect.bottom > window.innerHeight - 24 || rect.top < 120;
+            if (outOfView) {
+              contentDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          });
+        }
       }
     }
   },
@@ -564,12 +717,17 @@ export const AI = {
     const open = contentDiv.style.display === 'none';
     contentDiv.style.display = open ? 'block' : 'none';
     toggleBtn?.classList.toggle('open', open);
+    if (open) {
+      const card = contentDiv.querySelector('.air-card, .ai-fb-box');
+      if (card) animate(card, { opacity: [0, 1], y: [-6, 0] }, { duration: 0.22 });
+    }
   },
 
   openReviewModal(htmlContent) {
     const modal = document.getElementById('ai-review-modal');
     const body = document.getElementById('ai-review-modal-body');
     if (modal && body) {
+      lockScroll();
       body.innerHTML = htmlContent;
       modal.classList.add('open');
     }
@@ -577,8 +735,9 @@ export const AI = {
 
   closeReviewModal() {
     const modal = document.getElementById('ai-review-modal');
-    if (modal) {
+    if (modal?.classList.contains('open')) {
       modal.classList.remove('open');
+      unlockScroll();
     }
   },
 

@@ -315,8 +315,8 @@ JSON Formatting Rules (CRITICAL):
         ],
         {
           response_format: { type: "json_object" },
-          timeoutMs: GENERATION_TIMEOUT_MS,
-          maxAttempts: 2,
+          timeoutMs: 90000,
+          maxAttempts: 1,
         }
       );
     } catch (err) {

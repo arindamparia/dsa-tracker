@@ -536,6 +536,55 @@ tr.filtered-out { display: none; }
   border-radius: 20px;
   padding: 2px 9px;
 }
+.air-chip--cached {
+  color: var(--easy);
+  background: rgba(6, 214, 160, 0.1);
+  border-color: rgba(6, 214, 160, 0.28);
+}
+.air-reanalyze-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.air-reanalyze-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-light);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+.ai-fb-loading {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(var(--accent-rgb), 0.25);
+  background: rgba(var(--accent-rgb), 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ai-fb-loading-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--accent-light);
+}
+.ai-fb-shimmer {
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.05) 75%);
+  background-size: 200% 100%;
+  animation: aiShimmer 1.3s ease-in-out infinite;
+}
+@keyframes aiShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
 .air-thumbs { display: flex; gap: 4px; }
 .air-thumb {
   background: transparent; border: none;

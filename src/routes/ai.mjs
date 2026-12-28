@@ -87,48 +87,21 @@ export async function handleAnalyzeCode(request, env, ctx, headers) {
       const blocked = await aiGate(env, sql, userEmail, headers, { fnName: "analyze_code" });
       if (blocked) return blocked;
 
-      let isMismatch = false;
-      let mismatchReason = "";
-      try {
-        const detectRes = await callAI(
-          env,
-          "analyze_code_mismatch",
-          [
-            {
-              role: "system",
-              content: `You are a strict code-problem matcher. Determine if the given code is a reasonable attempt to solve the ${safePlatform} problem: "${title}".
-Reply ONLY with valid JSON: { "match": true/false, "reason": "<one sentence>" }
-- match=true  if the code is a plausible attempt at this problem (even if wrong or suboptimal)
-- match=false if the code is clearly for a DIFFERENT problem, is empty, or is a stub with no logic`,
-            },
-            { role: "user", content: `Problem: ${title}\n\nCode:\n${code}` },
-          ],
-          { max_tokens: 80, timeoutMs: 6000, maxAttempts: 1 }
-        );
-        if (detectRes.ok) {
-          const detectData = await detectRes.json();
-          const parsed = parseAIJson(detectData?.choices?.[0]?.message?.content || "{}");
-          if (parsed.match === false) {
-            isMismatch = true;
-            mismatchReason = parsed.reason || "The code does not appear to solve this problem.";
-          }
-        }
-      } catch { /* fail open */ }
-
-      if (isMismatch) {
-        return jsonResponse(
-          { ok: true, data: { mismatch: true, reason: mismatchReason } },
-          200,
-          headers
-        );
-      }
-
+      // Single combined LLM call: checks problem match + full code analysis in 1 round-trip
+      // (2× faster and half the tokens/rate-limit pressure vs two sequential calls).
       const messages = [
         {
           role: "system",
           content: `You are an elite algorithm interview coach. Analyze the submitted code for the ${safePlatform} problem: "${title}".
 Be direct, specific, and encouraging — like a senior engineer doing a real code review.
-Respond ONLY with valid JSON using exactly this schema (no extra keys, no markdown):
+
+FIRST check if the submitted code is a plausible attempt at "${title}":
+- If the code is clearly for a DIFFERENT problem, is gibberish, or is an empty stub with no logic, return ONLY:
+  { "mismatch": true, "reason": "<one sentence explaining why>" }
+- If you do not have confident knowledge of this specific problem "${title}", return ONLY:
+  { "not_found": true }
+
+Otherwise respond ONLY with valid JSON using exactly this schema (no extra keys, no markdown):
 {
   "is_correct_solution": <true if the code logic is correct and would pass test cases for this problem; false if it has bugs, wrong logic, or would fail>,
   "time_complexity": "<Big-O string using standard notation, e.g. 'O(n)'>",
@@ -158,8 +131,7 @@ Scoring guide for code_style integers:
 - readability 1 = hard to follow (cryptic names, zero spacing)  2 = acceptable but improvable  3 = clean and self-documenting
 - structure 1 = monolithic / hard to trace logic  2 = reasonable flow  3 = excellent organisation` +
             PROMPT_INJECTION_DEFENSE +
-            `Complexity strings: prefer standard formats — O(1), O(log n), O(sqrt(n)), O(n), O(n log n), O(n+m), O(n²), O(2^n) etc. Use custom format only if genuinely more precise.
-CRITICAL RULE — No Hallucination: If you do not have confident knowledge of this specific problem "${title}", you MUST NOT guess or invent an analysis. Instead return ONLY: { "not_found": true }`,
+            `Complexity strings: prefer standard formats — O(1), O(log n), O(sqrt(n)), O(n), O(n log n), O(n+m), O(n²), O(2^n) etc. Use custom format only if genuinely more precise.`,
         },
         { role: "user", content: `Problem: ${title}\n\nCode:\n${code}` },
       ];
@@ -168,10 +140,11 @@ CRITICAL RULE — No Hallucination: If you do not have confident knowledge of th
       try {
         response = await callAI(env, "analyze_code_full", messages, {
           response_format: { type: "json_object" },
-          timeoutMs: 9000,
+          timeoutMs: 25000,
+          maxAttempts: 1,
         });
       } catch (err) {
-        console.error(JSON.stringify({ level: "error", message: "analyze-code AI error", status: err.status, error: err.message }));
+        console.error(JSON.stringify({ level: "error", message: "analyze-code AI error", status: err.status, provider: err.provider, model: err.model, error: err.message }));
         await refundDailyUse(sql, userEmail);
         return aiFailure(err, headers);
       }
@@ -190,6 +163,19 @@ CRITICAL RULE — No Hallucination: If you do not have confident knowledge of th
 
       try {
         const parsed = parseAIJson(content);
+        if (parsed.mismatch === true) {
+          return jsonResponse(
+            {
+              ok: true,
+              data: {
+                mismatch: true,
+                reason: parsed.reason || "The code does not appear to solve this problem.",
+              },
+            },
+            200,
+            headers
+          );
+        }
         if (parsed.not_found) {
           await refundDailyUse(sql, userEmail);
           return jsonResponse(
@@ -349,7 +335,7 @@ CRITICAL CONSTRAINTS:
 
     let parsed;
     try {
-      parsed = JSON.parse(content);
+      parsed = parseAIJson(content);
     } catch {
       parsed = { isGenuine: true, reply: content };
     }
@@ -360,8 +346,8 @@ CRITICAL CONSTRAINTS:
       headers
     );
   } catch (err) {
-    console.error(JSON.stringify({ level: "error", message: "ghost-chat error", error: err.message }));
-    return jsonResponse({ error: "Internal server error." }, 500, headers);
+    console.error(JSON.stringify({ level: "error", message: "ghost-chat error", error: err.message, status: err.status }));
+    return aiFailure(err, headers);
   } finally {
     sql.__closeAfter();
   }
@@ -452,7 +438,7 @@ If this is the first message, start with: "Walk me through your initial approach
 
     let parsed;
     try {
-      parsed = JSON.parse(content);
+      parsed = parseAIJson(content);
     } catch {
       parsed = { isGenuine: true, reply: content };
     }
@@ -463,8 +449,8 @@ If this is the first message, start with: "Walk me through your initial approach
       headers
     );
   } catch (err) {
-    console.error(JSON.stringify({ level: "error", message: "mock-interview error", error: err.message }));
-    return jsonResponse({ error: "Internal server error." }, 500, headers);
+    console.error(JSON.stringify({ level: "error", message: "mock-interview error", error: err.message, status: err.status }));
+    return aiFailure(err, headers);
   } finally {
     sql.__closeAfter();
   }
@@ -543,14 +529,14 @@ Respond ONLY with a JSON object: { "picks": [i, j, k] } where each value is a 0-
     }
 
     try {
-      const parsed = JSON.parse(content);
+      const parsed = parseAIJson(content);
       return jsonResponse({ ok: true, data: parsed }, 200, headers);
     } catch {
       return jsonResponse({ error: "AI returned malformed data. Please try again." }, 502, headers);
     }
   } catch (err) {
-    console.error(JSON.stringify({ level: "error", message: "rank-similar-problems error", error: err.message }));
-    return jsonResponse({ error: "Internal server error" }, 500, headers);
+    console.error(JSON.stringify({ level: "error", message: "rank-similar-problems error", error: err.message, status: err.status }));
+    return aiFailure(err, headers);
   } finally {
     sql.__closeAfter();
   }

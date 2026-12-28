@@ -1,7 +1,7 @@
 import { getAuthEmail, getAuthInfo, unauthorized } from "../lib/clerk-auth.mjs";
 import { createDb } from "../lib/db.mjs";
 import { invalidateAccessCache } from "../lib/ai-gate.mjs";
-import { callAI } from "../lib/ai-service.mjs";
+import { callAI, parseAIJson } from "../lib/ai-service.mjs";
 import { PROMPT_INJECTION_DEFENSE } from "../lib/ai-config.mjs";
 import {
   buildAiAccessEmail,
@@ -469,7 +469,7 @@ ${SITE_CONTEXT}` + PROMPT_INJECTION_DEFENSE,
       const choice = aiData?.choices?.[0];
       const raw = choice?.message?.content;
       if (raw && choice?.finish_reason !== "length") {
-        const parsed = JSON.parse(raw);
+        const parsed = parseAIJson(raw);
         aiReply = parsed.reply ?? null;
         alreadyImpl = parsed.already_implemented === true;
         featureLocation = parsed.feature_location ?? null;

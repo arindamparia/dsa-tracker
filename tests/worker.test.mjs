@@ -11,6 +11,8 @@ import {
   buildSubscriptionEmail,
 } from "../src/lib/admin-emails.mjs";
 import { computeSegmentDiff } from "../src/lib/resend-contacts.mjs";
+import { AI_CONFIG, AIProvider } from "../src/lib/ai-config.mjs";
+import { callAI } from "../src/lib/ai-service.mjs";
 
 const makeEnv = (overrides = {}) => ({
   URL: "https://algotracker.xyz",
@@ -254,4 +256,44 @@ test("worker: sync-resend-contacts rejects GET (405) and unauthenticated POST (4
     makeCtx()
   );
   assert.equal(postRes.status, 401);
+});
+
+test("ai-config: uses tiered OpenAI models with Gemini fallback", () => {
+  assert.equal(AI_CONFIG.submit_feedback.model, "gpt-5.4-nano");
+  assert.equal(AI_CONFIG.rank_similar_problems.model, "gpt-5.4-nano");
+  assert.equal(AI_CONFIG.analyze_code_hint.model, "gpt-5.4-nano");
+  assert.equal(AI_CONFIG.analyze_code_full.model, "gpt-5.4-mini");
+  assert.equal(AI_CONFIG.mock_interview.model, "gpt-5.4-mini");
+  assert.equal(AI_CONFIG.ghost_chat.model, "gpt-5.4-mini");
+  assert.equal(AI_CONFIG.generate_ghost_hard.model, "gpt-5.5-2026-04-23");
+
+  for (const [k, cfg] of Object.entries(AI_CONFIG)) {
+    assert.ok(Array.isArray(cfg.fallbackChain) && cfg.fallbackChain.length >= 2, k);
+    assert.ok(cfg.fallbackChain.some((c) => c.provider === AIProvider.GEMINI), `${k} needs Gemini fallback`);
+  }
+});
+
+test("callAI: falls back automatically when primary provider returns 401", async () => {
+  const origFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push({ url, model: body.model });
+    if (calls.length === 1) {
+      return new Response(JSON.stringify({ error: { message: "bad key" } }), { status: 401 });
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), { status: 200 });
+  };
+  try {
+    const res = await callAI(
+      { OPENAI_API_KEY: "bad", GEMINI_API_KEY: "good" },
+      "analyze_code_full",
+      [{ role: "user", content: "hi" }],
+      { maxAttempts: 1, timeoutMs: 5000 }
+    );
+    assert.equal(res.status, 200);
+    assert.equal(calls.length, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
