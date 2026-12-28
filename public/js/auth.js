@@ -80,9 +80,9 @@ function _redirectToWelcome() {
   const q = _getValidQueryQ();
   if (q) {
     try { sessionStorage.setItem('pending_q', q); } catch {}
-    window.location.href = `/welcome.html?q=${encodeURIComponent(q)}`;
+    window.location.href = `/welcome?q=${encodeURIComponent(q)}`;
   } else {
-    window.location.href = '/welcome.html';
+    window.location.href = '/welcome';
   }
 }
 
@@ -146,5 +146,5 @@ export async function signOut() {
   try {
     await window._clerk?.signOut();
   } catch {}
-  window.location.href = '/welcome.html';
+  window.location.href = '/welcome';
 }

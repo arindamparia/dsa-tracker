@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AlgoTracker Features — AI Code Review, Ghost Replay &amp; Mock Interviews</title>
+<meta name="description" content="Explore every AlgoTracker feature: instant AI code complexity reviews, Ghost Replay on Hard problems, Socratic mock interviews with Snowy, spaced repetition, company readiness scores across 527+ companies, and timed coding rounds." />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://algotracker.xyz/features" />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://algotracker.xyz/features" />
+<meta property="og:site_name" content="AlgoTracker" />
+<meta property="og:title" content="AlgoTracker Features — Complete Coding Interview Toolkit" />
+<meta property="og:description" content="AI code reviews, Ghost Replay, Socratic mock interviews, 527+ company filters, SRS review queue, and weakness heatmaps in one workspace." />
+<meta property="og:image" content="https://res.cloudinary.com/dnju7wfma/image/upload/f_auto,q_auto,w_1200/bg_lnzb9t.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "AlgoTracker", "item": "https://algotracker.xyz/welcome" },
+    { "@type": "ListItem", "position": 2, "name": "Features", "item": "https://algotracker.xyz/features" }
+  ]
+}
+</script>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/landing.css" />
+</head>
+<body>
+<header class="site-nav">
+  <div class="container site-nav-inner">
+    <a class="brand" href="/welcome"><span class="brand-mark">⚡</span><span>AlgoTracker</span></a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="/features" class="active">Features</a>
+      <a href="/topics">Topics</a>
+      <a href="/companies">Companies</a>
+      <a href="/blind-75">Blind 75</a>
+      <a href="/spaced-repetition">SRS Guide</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="btn btn-ghost" onclick="handleSignIn(event)">Sign In</button>
+      <button class="btn btn-primary" onclick="handleSignUp(event)">Start Free</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="/welcome">Home</a><span>/</span><span>Features</span>
+  </nav>
+
+  <section class="hero hero--compact">
+    <h1>Every Tool You Need to Master Data Structures &amp; Algorithms</h1>
+    <p class="hero-sub">From tracking your very first Easy array problem to simulating a 90-minute company coding round, AlgoTracker brings AI coaching, spaced repetition, and deep analytics into one fast interface.</p>
+    <div class="hero-cta">
+      <button class="btn btn-primary btn-lg" onclick="handleSignUp(event)">Try AlgoTracker Free →</button>
+      <a class="btn btn-ghost btn-lg" href="/topics">View Topic Roadmap</a>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="grid-2">
+      <article class="card">
+        <div class="card-icon">🤖</div>
+        <h2>AI Code Analysis &amp; Hints</h2>
+        <p>Submit C++, Java, Python, or JavaScript code directly in any problem row to receive structured feedback tailored to that exact problem.</p>
+        <ul>
+          <li>Current vs. optimal time &amp; space complexity comparison with Big-O curves</li>
+          <li>Algorithmic approach check and key optimization insight</li>
+          <li>Code readability &amp; structure star ratings</li>
+          <li>Auto-marks the question complete when logic is verified correct</li>
+          <li>Smart unchanged-code caching so repeated clicks spend 0 daily quota</li>
+        </ul>
+      </article>
+      <article class="card">
+        <div class="card-icon">👻</div>
+        <h2>Ghost Replay Engine</h2>
+        <p>When a Hard problem blocks your progress, Ghost Replay teaches you how a Staff Engineer actually arrives at the optimal solution in C++ or Java.</p>
+        <ul>
+          <li>Naive / brute-force explanation showing why it hits TLE</li>
+          <li>Optimal intuition with time &amp; space complexity badges</li>
+          <li>Step-by-step mental dry run tracking variable state changes</li>
+          <li>Interactive live typing replay with 1×/2×/4× speed &amp; skip controls</li>
+          <li>Built-in Snowy Q&amp;A sidebar to ask about edge cases</li>
+        </ul>
+      </article>
+      <article class="card">
+        <div class="card-icon">💬</div>
+        <h2>Socratic Mock Interviews (Snowy)</h2>
+        <p>Instead of dumping full solutions, Snowy conducts a real interview conversation — moving you from initial idea to brute force, pattern nudge, and optimal Big-O complexity.</p>
+        <ul>
+          <li>One focused question at a time, never writes code for you</li>
+          <li>Validates strong reasoning and gently redirects wrong paths</li>
+          <li>Saved conversation history per problem</li>
+        </ul>
+      </article>
+      <article class="card">
+        <div class="card-icon">🎯</div>
+        <h2>Focus, Company Prep &amp; Coding Rounds</h2>
+        <p>Switch between deliberate study modes depending on how close your interview is.</p>
+        <ul>
+          <li><strong>Focus Mode:</strong> Strips the UI to unsolved problems in one topic with a live stopwatch</li>
+          <li><strong>Company Prep Mode:</strong> Filter to one of 527+ companies with a sticky session bar</li>
+          <li><strong>Coding Round Mode:</strong> Configure Easy/Medium/Hard mix + 30–120 min timer with AI disabled and a final report card</li>
+        </ul>
+      </article>
+      <article class="card">
+        <div class="card-icon">📊</div>
+        <h2>Analytics &amp; Weakness Heatmap</h2>
+        <p>Know exactly where to spend your next hour instead of blindly grinding problems you already know.</p>
+        <ul>
+          <li>Section × Difficulty heatmap colored red → green by completion %</li>
+          <li>Mastery radar chart across core DSA topics</li>
+          <li>Activity heatmap, streaks, and daily goal ring</li>
+          <li>Adaptive Smart Pick algorithm prioritizing weak sections &amp; due SRS reviews</li>
+        </ul>
+      </article>
+      <article class="card">
+        <div class="card-icon">✨</div>
+        <h2>Free vs. Pro</h2>
+        <p>The entire core platform is free to use forever — upgrade only if you want more daily AI code reviews.</p>
+        <ul>
+          <li><strong>Free:</strong> All 450+ problems, notes, code storage, company filters, SRS, Focus/Round modes, Ghost Replay, Hints, Mock Interviews &amp; <strong>4 AI code reviews/day</strong></li>
+          <li><strong>Pro:</strong> Everything in Free + <strong>10+ AI code reviews/day</strong></li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="cta-banner">
+    <h2>Ready to Upgrade Your Prep?</h2>
+    <p>Join AlgoTracker free and keep every problem, note, review, and interview sprint organized in one place.</p>
+    <button class="btn btn-primary btn-lg" onclick="handleSignUp(event)">Create Free Account →</button>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-bottom" style="border-top:none;margin-top:0;padding-top:0;">
+      <span>&copy; 2026 AlgoTracker &middot; <a href="/welcome">Home</a> &middot; <a href="/topics">Topics</a> &middot; <a href="/companies">Companies</a> &middot; <a href="/blind-75">Blind 75</a> &middot; <a href="/spaced-repetition">SRS</a></span>
+      <span>Built by <a href="https://arindamparia.in" target="_blank" rel="noopener">Arindam Paria</a></span>
+    </div>
+  </div>
+</footer>
+<script src="/js/landing-auth.js" defer></script>
+</body>
+</html>

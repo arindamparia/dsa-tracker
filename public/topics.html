@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DSA Study Roadmap &amp; Topic Guide — AlgoTracker</title>
+<meta name="description" content="Complete Data Structures and Algorithms study roadmap: learn Arrays, Strings, Hashing, Two Pointers, Sliding Window, Binary Search, Linked Lists, Stacks, Trees, Graphs, Dynamic Programming, Greedy, and Backtracking in the right order." />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://algotracker.xyz/topics" />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://algotracker.xyz/topics" />
+<meta property="og:site_name" content="AlgoTracker" />
+<meta property="og:title" content="Complete DSA Study Roadmap &amp; Topic Order — AlgoTracker" />
+<meta property="og:description" content="Follow a structured order from Arrays &amp; Hashing to Trees, Graphs, and Dynamic Programming — and track mastery per topic in AlgoTracker." />
+<meta property="og:image" content="https://res.cloudinary.com/dnju7wfma/image/upload/f_auto,q_auto,w_1200/bg_lnzb9t.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "AlgoTracker", "item": "https://algotracker.xyz/welcome" },
+    { "@type": "ListItem", "position": 2, "name": "DSA Topic Roadmap", "item": "https://algotracker.xyz/topics" }
+  ]
+}
+</script>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/landing.css" />
+</head>
+<body>
+<header class="site-nav">
+  <div class="container site-nav-inner">
+    <a class="brand" href="/welcome"><span class="brand-mark">⚡</span><span>AlgoTracker</span></a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="/features">Features</a>
+      <a href="/topics" class="active">Topics</a>
+      <a href="/companies">Companies</a>
+      <a href="/blind-75">Blind 75</a>
+      <a href="/spaced-repetition">SRS Guide</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="btn btn-ghost" onclick="handleSignIn(event)">Sign In</button>
+      <button class="btn btn-primary" onclick="handleSignUp(event)">Start Free</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="/welcome">Home</a><span>/</span><span>DSA Topic Roadmap</span>
+  </nav>
+
+  <section class="hero hero--compact">
+    <h1>The Right Order to Learn Data Structures &amp; Algorithms</h1>
+    <p class="hero-sub">Most learners struggle because they jump straight into Dynamic Programming or Hard Graph problems before locking in fundamentals. Use this dependency-ordered roadmap inside AlgoTracker to build real pattern intuition.</p>
+    <div class="hero-cta">
+      <button class="btn btn-primary btn-lg" onclick="handleSignUp(event)">Track This Roadmap Free →</button>
+      <a class="btn btn-ghost btn-lg" href="/blind-75">Blind 75 Patterns</a>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-kicker">Phase 1 &middot; Foundations</div>
+    <h2>Linear Structures &amp; Core Patterns</h2>
+    <div class="grid-3">
+      <article class="card"><h3>1. Arrays &amp; Hashing</h3><p>Prefix sums, frequency maps, Kadane's algorithm, and in-place partitioning. Master these first — nearly 30% of coding rounds build on them.</p></article>
+      <article class="card"><h3>2. Two Pointers &amp; Sliding Window</h3><p>Convert nested O(n²) loops into clean O(n) scans for subarray sums, unique substrings, and sorted-array pair problems.</p></article>
+      <article class="card"><h3>3. Strings &amp; Bit Manipulation</h3><p>Anagrams, palindromes, string matching basics, XOR tricks, bitmasks, and low-level space optimizations.</p></article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-kicker">Phase 2 &middot; Search &amp; Linear ADTs</div>
+    <h2>Pointers, Order &amp; Logarithmic Thinking</h2>
+    <div class="grid-3">
+      <article class="card"><h3>4. Binary Search</h3><p>Beyond simple sorted lookup — master binary search on answer, rotated arrays, and boundary invariants.</p></article>
+      <article class="card"><h3>5. Linked Lists</h3><p>Fast/slow pointers, in-place reversal, cycle detection, merge routines, and pointer hygiene under interview pressure.</p></article>
+      <article class="card"><h3>6. Stacks, Queues &amp; Heaps</h3><p>Monotonic stacks (next greater element, histograms), sliding-window deques, and Top-K / scheduling priority queues.</p></article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-kicker">Phase 3 &middot; Non-Linear &amp; Recursion</div>
+    <h2>Trees, Backtracking &amp; Graphs</h2>
+    <div class="grid-3">
+      <article class="card"><h3>7. Trees &amp; Tries</h3><p>DFS/BFS traversals, recursion returning tuples, BST invariants, lowest common ancestor, and prefix tries.</p></article>
+      <article class="card"><h3>8. Backtracking</h3><p>Subsets, permutations, combination sum, N-Queens, and pruning decision trees cleanly without redundant work.</p></article>
+      <article class="card"><h3>9. Graphs</h3><p>Grid BFS/DFS, topological sort, Union-Find (DSU), Dijkstra's shortest path, and minimum spanning trees.</p></article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-kicker">Phase 4 &middot; Optimization</div>
+    <h2>Greedy &amp; Dynamic Programming</h2>
+    <div class="grid-2">
+      <article class="card"><h3>10. Greedy Algorithms</h3><p>Interval scheduling, jump game, gas station, and proving exchange arguments before writing code.</p></article>
+      <article class="card"><h3>11. Dynamic Programming</h3><p>Start with top-down memoization, derive the bottom-up recurrence, and space-optimize across 1D DP, 2D grids, knapsack, LIS, and interval DP.</p></article>
+    </div>
+  </section>
+
+  <section class="cta-banner">
+    <h2>Visualize Which Topics Need Work</h2>
+    <p>AlgoTracker's Weakness Heatmap and Mastery Radar Chart highlight your red zones automatically — and Smart Pick queues the best next problem.</p>
+    <button class="btn btn-primary btn-lg" onclick="handleSignUp(event)">Open AlgoTracker Free →</button>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-bottom" style="border-top:none;margin-top:0;padding-top:0;">
+      <span>&copy; 2026 AlgoTracker &middot; <a href="/welcome">Home</a> &middot; <a href="/features">Features</a> &middot; <a href="/companies">Companies</a> &middot; <a href="/blind-75">Blind 75</a> &middot; <a href="/spaced-repetition">SRS</a></span>
+      <span>Built by <a href="https://arindamparia.in" target="_blank" rel="noopener">Arindam Paria</a></span>
+    </div>
+  </div>
+</footer>
+<script src="/js/landing-auth.js" defer></script>
+</body>
+</html>

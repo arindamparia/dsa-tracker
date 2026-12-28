@@ -1,13 +1,9 @@
 User-agent: *
 Allow: /
-Allow: /src/
-Allow: /assets/
-Allow: /js/
-Allow: /css/
-Allow: /images/
 
-# Block crawlers from spamming API endpoints directly
+# Block private/API/error routes from crawling
 Disallow: /api/
-Disallow: /api/
+Disallow: /not-allowed
+Disallow: /not-allowed.html
 
 Sitemap: https://algotracker.xyz/sitemap.xml

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Spaced Repetition for DSA &amp; LeetCode — AlgoTracker</title>
+<meta name="description" content="Stop forgetting LeetCode solutions before your interview. Learn how AlgoTracker's Anki-style spaced-repetition review queue (1d, 3d, 1w, 2w, 1mo) builds long-term DSA pattern retention." />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://algotracker.xyz/spaced-repetition" />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://algotracker.xyz/spaced-repetition" />
+<meta property="og:site_name" content="AlgoTracker" />
+<meta property="og:title" content="Spaced Repetition for DSA — Never Forget a Pattern Again" />
+<meta property="og:description" content="Built-in Anki-style intervals (1d → 3d → 1w → 2w → 1mo) automatically surface due LeetCode problems right before you forget them." />
+<meta property="og:image" content="https://res.cloudinary.com/dnju7wfma/image/upload/f_auto,q_auto,w_1200/bg_lnzb9t.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "AlgoTracker", "item": "https://algotracker.xyz/welcome" },
+    { "@type": "ListItem", "position": 2, "name": "Spaced Repetition for DSA", "item": "https://algotracker.xyz/spaced-repetition" }
+  ]
+}
+</script>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/landing.css" />
+</head>
+<body>
+<header class="site-nav">
+  <div class="container site-nav-inner">
+    <a class="brand" href="/welcome"><span class="brand-mark">⚡</span><span>AlgoTracker</span></a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="/features">Features</a>
+      <a href="/topics">Topics</a>
+      <a href="/companies">Companies</a>
+      <a href="/blind-75">Blind 75</a>
+      <a href="/spaced-repetition" class="active">SRS Guide</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="btn btn-ghost" onclick="handleSignIn(event)">Sign In</button>
+      <button class="btn btn-primary" onclick="handleSignUp(event)">Start Free</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="/welcome">Home</a><span>/</span><span>Spaced Repetition for DSA</span>
+  </nav>
+
+  <section class="hero hero--compact">
+    <h1>Stop Forgetting LeetCode Problems Before Your Interview</h1>
+    <p class="hero-sub">Solving 300 problems once feels productive — until a variation pops up six weeks later and your mind goes blank. AlgoTracker builds Anki-style spaced repetition directly into your DSA tracker.</p>
+    <div class="hero-cta">
+      <button class="btn btn-primary btn-lg" onclick="handleSignUp(event)">Use the SRS Queue Free →</button>
+      <a class="btn btn-ghost btn-lg" href="/topics">See Topic Roadmap</a>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-kicker">The schedule</div>
+    <h2>Expanding Recall Intervals</h2>
+    <div class="metrics" style="max-width:none;margin-top:16px;">
+      <div class="metric-card"><div class="metric-val">1 Day</div><div class="metric-lbl">Lock initial insight</div></div>
+      <div class="metric-card"><div class="metric-val">3 Days</div><div class="metric-lbl">Recall without hints</div></div>
+      <div class="metric-card"><div class="metric-val">1 Week</div><div class="metric-lbl">Check edge cases</div></div>
+      <div class="metric-card"><div class="metric-val">2w → 1mo</div><div class="metric-lbl">Long-term interview memory</div></div>
+    </div>
+    <div class="prose" style="margin-top:26px;">
+      <p>Every time you mark a tricky problem as <strong>Needs Review</strong>, AlgoTracker schedules it automatically into your due queue at the top of your dashboard. Re-derive the approach in 5 minutes (no peeking at your saved solution), click <strong>Mark Reviewed</strong>, and the interval expands.</p>
+      <p>Combined with <strong>Smart Pick</strong> — which weights section weakness (35%), difficulty progression (25%), SRS urgency (20%), company relevance (15%), and unattempted status (5%) — your daily practice stays laser-focused.</p>
+    </div>
+  </section>
+
+  <section class="cta-banner">
+    <h2>Remember Every Pattern When It Counts</h2>
+    <p>Build real interview fluency with spaced repetition, notes, saved solutions, and AI mock interviews — free on AlgoTracker.</p>
+    <button class="btn btn-primary btn-lg" onclick="handleSignUp(event)">Create Free Account →</button>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-bottom" style="border-top:none;margin-top:0;padding-top:0;">
+      <span>&copy; 2026 AlgoTracker &middot; <a href="/welcome">Home</a> &middot; <a href="/features">Features</a> &middot; <a href="/topics">Topics</a> &middot; <a href="/companies">Companies</a> &middot; <a href="/spaced-repetition">SRS</a></span>
+      <span>Built by <a href="https://arindamparia.in" target="_blank" rel="noopener">Arindam Paria</a></span>
+    </div>
+  </div>
+</footer>
+<script src="/js/landing-auth.js" defer></script>
+</body>
+</html>
